@@ -972,6 +972,7 @@ function wrapA(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;ret
 /* ---- input ---- */
 const keys=new Set(),ks={thr:0,yaw:0,pit:0,rol:0,pan:0,tilt:0,zoom:0};let gpPrev=[[],[]];
 addEventListener('keydown',e=>{
+ if(e.target&&e.target.closest&&e.target.closest('input,textarea,select'))return;
  if(e.code==='Tab'){e.preventDefault();toggleSetup();return}
  if(e.code==='KeyQ'&&!setupOpen()){togglePhones();return}
  if($('phones').classList.contains('open')){if(e.code==='Escape'||e.code==='Enter')togglePhones(false);return}
@@ -1215,6 +1216,58 @@ function processOSM(j){
   roads.push({name:a.name||HWN[a.hw],hw:a.hw,len,pts:chaikin(best,2)})}
  const rank={motorway:6,trunk:6,primary:5,secondary:4,tertiary:3,unclassified:2,track:2,residential:1,service:0};
  roads.sort((a,b)=>(b.len*(1+.25*(rank[b.hw]||0)))-(a.len*(1+.25*(rank[a.hw]||0))));REAL.roads=roads.slice(0,10)}
+/* OpenStreetMap vector tiles (OpenFreeMap, OpenMapTiles schema): roads with names and buildings with heights */
+const MV_TD=new TextDecoder();
+function mvV(st){let r=0,s=0,b;do{b=st.u[st.p++];r+=(b&127)*Math.pow(2,s);s+=7}while(b>=128);return r}
+function mvSkip(st,wt){if(wt===0)mvV(st);else if(wt===1)st.p+=8;else if(wt===2){const l=mvV(st);st.p+=l}else if(wt===5)st.p+=4;else st.p=st.u.length}
+function mvMsg(st,end,fn){while(st.p<end){const tag=mvV(st),f=Math.floor(tag/8),wt=tag&7;if(!fn(f,wt))mvSkip(st,wt)}}
+const mvStr=st=>{const l=mvV(st),s=MV_TD.decode(st.u.subarray(st.p,st.p+l));st.p+=l;return s};
+function decodeMVT(buf){const st={u:new Uint8Array(buf),p:0},layers={};
+ mvMsg(st,st.u.length,(f)=>{if(f!==3)return false;const end=mvV(st)+st.p,L={name:'',keys:[],vals:[],feats:[],extent:4096};
+  mvMsg(st,end,(f2)=>{
+   if(f2===1){L.name=mvStr(st);return true}
+   if(f2===3){L.keys.push(mvStr(st));return true}
+   if(f2===5){L.extent=mvV(st);return true}
+   if(f2===4){const e2=mvV(st)+st.p;let v=null;mvMsg(st,e2,(f3)=>{if(f3===1){v=mvStr(st);return true}
+     if(f3===2){v=new DataView(st.u.buffer,st.u.byteOffset+st.p,4).getFloat32(0,true);st.p+=4;return true}
+     if(f3===3){v=new DataView(st.u.buffer,st.u.byteOffset+st.p,8).getFloat64(0,true);st.p+=8;return true}
+     if(f3===4||f3===5){v=mvV(st);return true}if(f3===6){const n=mvV(st);v=n%2?-(n+1)/2:n/2;return true}if(f3===7){v=!!mvV(st);return true}return false});L.vals.push(v);return true}
+   if(f2===2){const e2=mvV(st)+st.p,F={tags:[],type:0,geom:[]};mvMsg(st,e2,(f3)=>{if(f3===2||f3===4){const e3=mvV(st)+st.p,a=f3===2?F.tags:F.geom;while(st.p<e3)a.push(mvV(st));return true}if(f3===3){F.type=mvV(st);return true}return false});L.feats.push(F);return true}
+   return false});layers[L.name]=L;return true});return layers}
+function mvtProps(L,F){const o={};for(let i=0;i<F.tags.length;i+=2)o[L.keys[F.tags[i]]]=L.vals[F.tags[i+1]];return o}
+function mvtRings(F){const g=F.geom,rings=[];let x=0,y=0,i=0,cur=null;while(i<g.length){const c=g[i++],id=c&7,n=c>>3;
+ if(id===1||id===2){for(let k=0;k<n;k++){const dx=g[i++],dy=g[i++];x+=(dx>>>1)^-(dx&1);y+=(dy>>>1)^-(dy&1);if(id===1){cur=[];rings.push(cur)}cur.push([x,y])}}else if(id===7&&cur&&cur.length)cur.push(cur[0].slice())}return rings}
+function mvClip(pts,E){const out=[];let cur=[];const inside=p=>p[0]>=0&&p[0]<=E&&p[1]>=0&&p[1]<=E;
+ for(let i=0;i<pts.length-1;i++){let[x0,y0]=pts[i],[x1,y1]=pts[i+1],t0=0,t1=1;const dx=x1-x0,dy=y1-y0;let ok=true;
+  for(const[p,q]of[[-dx,x0],[dx,E-x0],[-dy,y0],[dy,E-y0]]){if(p===0){if(q<0){ok=false;break}}else{const r=q/p;if(p<0){if(r>t1){ok=false;break}if(r>t0)t0=r}else{if(r<t0){ok=false;break}if(r<t1)t1=r}}}
+  if(!ok){if(cur.length>1)out.push(cur);cur=[];continue}
+  const a=[x0+dx*t0,y0+dy*t0],b=[x0+dx*t1,y0+dy*t1];if(!cur.length)cur.push(a);cur.push(b);if(t1<1){out.push(cur);cur=[]}}
+ if(cur.length>1)out.push(cur);return out}
+let TILEURL=null;
+async function osmFromTiles(){
+ if(!TILEURL){const tj=await(await fetch('https://tiles.openfreemap.org/planet')).json();TILEURL=tj.tiles[0]}
+ const z=14,[latN,lonW]=toLL(-830,-830),[latS,lonE]=toLL(830,830),x0=Math.floor(lon2t(lonW,z)),x1=Math.floor(lon2t(lonE,z)),y0=Math.floor(lat2t(latN,z)),y1=Math.floor(lat2t(latS,z));
+ const n=2**z,toL=(tx,ty,E,px,py)=>{const X=(tx+px/E)/n,Y=(ty+py/E)/n,lon=X*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*Y)))/D2R;return toLocal(lat,lon)};
+ const raw=[],names=[],bldg=[],RC={motorway:'motorway',trunk:'trunk',primary:'primary',secondary:'secondary',tertiary:'tertiary',minor:'residential',service:'service',track:'track'};
+ const jobs=[];for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++)jobs.push((async()=>{const r=await fetch(TILEURL.replace('{z}',z).replace('{x}',tx).replace('{y}',ty));if(!r.ok)return;const Ls=decodeMVT(await r.arrayBuffer());
+  const T=Ls.transportation;if(T)for(const F of T.feats){if(F.type!==2)continue;const pr=mvtProps(T,F),hw=RC[pr.class];if(!hw||pr.brunnel==='tunnel')continue;for(const ring of mvtRings(F))for(const seg of mvClip(ring,T.extent))raw.push({key:hw,hw,name:'',pts:seg.map(([px,py])=>toL(tx,ty,T.extent,px,py)),alive:true})}
+  const TN=Ls.transportation_name;if(TN)for(const F of TN.feats){const pr=mvtProps(TN,F),nm=pr['name:en']||pr.name_en||pr.name||pr.ref;if(!nm)continue;for(const ring of mvtRings(F))names.push({nm,pts:ring.map(([px,py])=>toL(tx,ty,TN.extent,px,py))})}
+  const B=Ls.building;if(B)for(const F of B.feats){if(F.type!==3)continue;const pr=mvtProps(B,F),E=B.extent;let sign=0;
+   for(const ring of mvtRings(F)){if(ring.length<4)continue;let a=0,cx=0,cy=0;for(let i=0;i<ring.length-1;i++){a+=ring[i][0]*ring[i+1][1]-ring[i+1][0]*ring[i][1];cx+=ring[i][0];cy+=ring[i][1]}if(Math.abs(a)<2)continue;
+    if(!sign)sign=Math.sign(a);if(Math.sign(a)!==sign)continue;cx/=ring.length-1;cy/=ring.length-1;if(cx<0||cy<0||cx>E||cy>E)continue;
+    const pts=ring.slice(0,-1).map(([px,py])=>toL(tx,ty,E,px,py)),h=Math.max(3,+pr.render_height||8);bldg.push({pts,h:Math.min(h,500)})}}})());
+ await Promise.all(jobs);
+ const kf=p=>Math.round(p[0])+'|'+Math.round(p[1]),byEnd=new Map(),put=(k,s)=>{let a=byEnd.get(k);if(!a)byEnd.set(k,a=[]);a.push(s)},near=(p,s)=>{const[x,z]=p;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const a=byEnd.get(Math.round(x)+dx+'|'+(Math.round(z)+dz));if(a){const b=a.find(b=>b!==s&&b.alive&&b.key===s.key&&(Math.hypot(b.pts[0][0]-x,b.pts[0][1]-z)<1.5||Math.hypot(b.pts[b.pts.length-1][0]-x,b.pts[b.pts.length-1][1]-z)<1.5));if(b)return b}}return null};
+ raw.forEach(s=>{put(kf(s.pts[0]),s);put(kf(s.pts[s.pts.length-1]),s)});
+ for(const a of raw){if(!a.alive)continue;let grown=true;while(grown){grown=false;for(const tail of[true,false]){const e=tail?a.pts[a.pts.length-1]:a.pts[0],b=near(e,a);if(!b)continue;
+   let bp=b.pts;const bs=Math.hypot(bp[0][0]-e[0],bp[0][1]-e[1])<1.5;if(tail){if(!bs)bp=bp.slice().reverse();a.pts=a.pts.concat(bp.slice(1))}else{if(bs)bp=bp.slice().reverse();a.pts=bp.slice(0,-1).concat(a.pts)}
+   b.alive=false;put(kf(a.pts[0]),a);put(kf(a.pts[a.pts.length-1]),a);grown=true}}}
+ const nameAt=(x,z)=>{let best=null,bd=30;for(const n_ of names)for(const p of n_.pts){const d=Math.hypot(p[0]-x,p[1]-z);if(d<bd){bd=d;best=n_.nm}}return best};
+ const lim=770,roads=[];for(const a of raw){if(!a.alive)continue;let best=[],cur=[];for(const p of a.pts){if(Math.abs(p[0])<lim&&Math.abs(p[1])<lim)cur.push(p);else{if(cur.length>best.length)best=cur;cur=[]}}if(cur.length>best.length)best=cur;
+  if(best.length<2)continue;let len=0;for(let i=1;i<best.length;i++)len+=Math.hypot(best[i][0]-best[i-1][0],best[i][1]-best[i-1][1]);if(len<220)continue;
+  const m=best[best.length>>1];roads.push({name:nameAt(m[0],m[1])||HWN[a.hw],hw:a.hw,len,pts:chaikin(best,2)})}
+ const rank={motorway:6,trunk:6,primary:5,secondary:4,tertiary:3,track:2,residential:1,service:0};
+ roads.sort((a,b)=>(b.len*(1+.25*(rank[b.hw]||0)))-(a.len*(1+.25*(rank[a.hw]||0))));REAL.roads=roads.slice(0,10);REAL.bldg=bldg}
 async function realLoad(){
  const lat=parseFloat($('rlat').value),lon=parseFloat($('rlon').value);
  if(!(Math.abs(lat)<=84&&Math.abs(lon)<=180)){$('rstat').textContent='Pick a place from the search, or type a latitude and longitude.';return}
@@ -1223,10 +1276,11 @@ async function realLoad(){
  try{
   const[S_,W_]=toLL(820,-820),[N_,E_]=toLL(-820,820),bb=`${S_.toFixed(6)},${W_.toFixed(6)},${N_.toFixed(6)},${E_.toFixed(6)}`;
   const q=`[out:json][timeout:40];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|track|service|motorway_link|trunk_link|primary_link)$"](${bb});way["building"](${bb}););out geom 8000;`;
-  const[img,imgFar,eN,eF,osm]=await Promise.all([mosaic(17,800,4096,ESRI,true),mosaic(14,3200,2048,ESRI,true),elevGrid(14,800,512),elevGrid(11,3200,256),overpass(q).catch(e=>({err:e.message}))]);
+  const osmP=osmFromTiles().then(()=>({tiles:true})).catch(()=>overpass(q)).catch(e=>({err:e.message}));
+  const[img,imgFar,eN,eF,osm]=await Promise.all([mosaic(17,800,4096,ESRI,true),mosaic(14,3200,2048,ESRI,true),elevGrid(14,800,512),elevGrid(11,3200,256),osmP]);
   if(!img.ok){throw new Error('Satellite imagery did not load. Check the internet connection.')}
   REAL.img=img;REAL.imgFar=imgFar;REAL.elevN=blurElev(eN,2);REAL.elevF=blurElev(eF,1);REAL.h0=0;const c0=sampleElev(REAL.elevN,0,0);REAL.h0=Number.isFinite(c0)?c0:0;
-  if(osm.err){REAL.roads=[];REAL.bldg=[];REAL.note='Map data: '+osm.err+'. Flying over imagery only; the vehicle uses a straight line.'}else{processOSM(osm);REAL.note=`${REAL.roads.length} roads and ${REAL.bldg.length} buildings from OpenStreetMap.`}
+  if(osm.err){REAL.roads=[];REAL.bldg=[];REAL.note='Map data: '+osm.err+'. Flying over imagery only; the vehicle uses a straight line.'}else{if(!osm.tiles)processOSM(osm);REAL.note=`${REAL.roads.length} roads and ${REAL.bldg.length} buildings from OpenStreetMap.`}
   S.real.road=clamp(S.real.road|0,0,Math.max(0,REAL.roads.length-1));
   REAL.ready=true;S.env='real';save();rebuild();autoExpose(false);
   st(`Built ${S.real.name||'this place'} · ground ${Math.round(REAL.h0)} m above sea level. ${REAL.note}`);
@@ -1235,6 +1289,7 @@ async function realLoad(){
 async function realSearch(){
  const q=$('rq').value.trim();if(!q)return;$('rstat').textContent='Searching…';
  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&q='+encodeURIComponent(q));const j=await r.json();
+  if(!j.length){try{const ph=await(await fetch('https://photon.komoot.io/api/?limit=6&q='+encodeURIComponent(q))).json();for(const f of ph.features||[]){const pr=f.properties||{};j.push({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],display_name:[pr.name,pr.street,pr.city||pr.county,pr.country].filter(Boolean).join(', ')})}}catch(e){}}
   if(!j.length){$('rstat').textContent='No matches. Try a road name with the city, or paste coordinates.';$('rres').innerHTML='';return}
   $('rres').innerHTML=j.map((x,i)=>`<button class="chip" data-i="${i}">${esc(String(x.display_name).split(',').slice(0,3).join(','))}</button>`).join('');
   $('rres').querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=j[+b.dataset.i];$('rlat').value=(+x.lat).toFixed(6);$('rlon').value=(+x.lon).toFixed(6);S.real.name=String(x.display_name).split(',').slice(0,2).join(',');$('rutc').value=Math.round(+x.lon/15);S.real.utc=$('rutc').value;save();$('rstat').textContent='Selected '+S.real.name+'. Press Build this place.'});
