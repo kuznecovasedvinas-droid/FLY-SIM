@@ -1330,7 +1330,7 @@ function facadeTex(kind,seed){const c=document.createElement('canvas'),e=documen
 function facadeMats(){if(REAL.fmats)return REAL.fmats;const P={glass:{metalness:.55,roughness:.16,envMapIntensity:1.1},office:{metalness:.12,roughness:.55,envMapIntensity:.7},res:{metalness:.02,roughness:.85,envMapIntensity:.5}},o={};
  for(const k in P){const t=facadeTex(k,{glass:11,office:23,res:37}[k]);o[k]=new THREE.MeshStandardMaterial(Object.assign({map:t.m,emissiveMap:t.em,emissive:0xffffff,emissiveIntensity:0},P[k]))}
  o.roof=new THREE.MeshStandardMaterial({color:0x9a968f,roughness:.92,metalness:0,envMapIntensity:.4});return REAL.fmats=o}
-function updateFacadeLights(){if(!REAL.fmats||!REAL.sun)return;const e=clamp((3-REAL.sun.el)/9,0,1);for(const k of['glass','office','res'])REAL.fmats[k].emissiveIntensity=e*1.4}
+function updateFacadeLights(){if(!REAL.fmats||!REAL.sun)return;const e=clamp((2-REAL.sun.el)/10,0,1);for(const k of['glass','office','res'])REAL.fmats[k].emissiveIntensity=e*e*1.5}
 function buildOSMBuildings(){
  REAL.fmats=null;const M=facadeMats(),G={glass:[],office:[],res:[],roof:[]};let n=0;
  for(const b of REAL.bldg){if(n>3500)break;let pts=b.pts;let cx=0,cz=0;for(const[x,z]of pts){cx+=x;cz+=z}cx/=pts.length;cz/=pts.length;if(Math.abs(cx)>790||Math.abs(cz)>790)continue;
