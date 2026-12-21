@@ -1312,14 +1312,41 @@ function buildReal(){
  P.home.set(hx,groundH(hx,hz),hz);P.homeYaw=Math.atan2(-(PATH.x[bi]-hx),-(PATH.z[bi]-hz));
  const pad=new THREE.Mesh(new THREE.CircleGeometry(1.7,32).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xff5a1f,polygonOffset:true,polygonOffsetFactor:-3}));pad.position.copy(P.home).y+=.08;world.add(pad);
  LANDMARK=new THREE.Vector3(0,groundH(0,0)+10,0);wind.dir=1.1}
+/* building facades: window bays painted on canvas, tiled in real metres (3.2 m bay, 3.4 m floor) */
+const BAY=3.2,FLR=3.4,FT=8;
+function facadeTex(kind,seed){const c=document.createElement('canvas'),e=document.createElement('canvas'),N=64*FT;c.width=c.height=e.width=e.height=N;const g=c.getContext('2d'),ge=e.getContext('2d');let r=seed;const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
+ ge.fillStyle='#000';ge.fillRect(0,0,N,N);
+ const K={glass:{wall:'#2f3d48',slab:'#5b6670',win:[[44,66,84],[70,96,116]],wx:.06,wy:.1,wh:.82},office:{wall:'#b9b4aa',slab:'#d4cfc4',win:[[38,52,64],[74,92,106]],wx:.16,wy:.22,wh:.6},res:{wall:'#d8c9ad',slab:'#e8dcc4',win:[[46,52,58],[88,96,104]],wx:.24,wy:.24,wh:.5}}[kind];
+ g.fillStyle=K.wall;g.fillRect(0,0,N,N);
+ for(let f=0;f<FT;f++)for(let bx=0;bx<FT;bx++){const x=bx*64,y=f*64,t=rnd(),[c0,c1]=K.win,col=c0.map((v,i)=>Math.round(v+(c1[i]-v)*t));
+  const wx=x+64*K.wx,wy=y+64*K.wy,ww=64*(1-2*K.wx),wh=64*K.wh,gr=g.createLinearGradient(0,wy,0,wy+wh);gr.addColorStop(0,`rgb(${col.map(v=>Math.min(255,v+38))})`);gr.addColorStop(1,`rgb(${col})`);
+  g.fillStyle=gr;g.fillRect(wx,wy,ww,wh);
+  if(kind==='glass'){g.fillStyle='rgba(20,26,32,.9)';g.fillRect(x,y,2,64);g.fillRect(x+31,y+6,1.5,52)}
+  else{g.fillStyle='rgba(0,0,0,.35)';g.fillRect(wx,wy,ww,2);g.fillStyle='rgba(255,255,255,.18)';g.fillRect(wx,wy+wh,ww,2)}
+  if(kind==='res'&&rnd()<.35){g.fillStyle='rgba(60,50,40,.55)';g.fillRect(wx+ww*.1,wy+wh*.05,ww*.8,wh*.35)}
+  const lit=rnd()<(kind==='glass'?.34:.42);if(lit){const w=rnd();ge.fillStyle=w<.7?`rgb(255,${200+Math.round(rnd()*30)},${140+Math.round(rnd()*40)})`:`rgb(${200+Math.round(rnd()*30)},225,255)`;ge.globalAlpha=.55+rnd()*.45;ge.fillRect(wx,wy,ww,wh);ge.globalAlpha=1}}
+ g.fillStyle=K.slab;for(let f=0;f<FT;f++)g.fillRect(0,f*64+64-(kind==='glass'?3:6),N,kind==='glass'?3:6);
+ const mk=cv=>{const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t},m=mk(c);m.encoding=THREE.sRGBEncoding;const em=mk(e);em.encoding=THREE.sRGBEncoding;return{m,em}}
+function facadeMats(){if(REAL.fmats)return REAL.fmats;const P={glass:{metalness:.55,roughness:.16,envMapIntensity:1.1},office:{metalness:.12,roughness:.55,envMapIntensity:.7},res:{metalness:.02,roughness:.85,envMapIntensity:.5}},o={};
+ for(const k in P){const t=facadeTex(k,{glass:11,office:23,res:37}[k]);o[k]=new THREE.MeshStandardMaterial(Object.assign({map:t.m,emissiveMap:t.em,emissive:0xffffff,emissiveIntensity:0},P[k]))}
+ o.roof=new THREE.MeshStandardMaterial({color:0x9a968f,roughness:.92,metalness:0,envMapIntensity:.4});return REAL.fmats=o}
+function updateFacadeLights(){if(!REAL.fmats||!REAL.sun)return;const e=clamp((3-REAL.sun.el)/9,0,1);for(const k of['glass','office','res'])REAL.fmats[k].emissiveIntensity=e*1.4}
 function buildOSMBuildings(){
- const geos=[];for(const b of REAL.bldg){if(geos.length>3500)break;const pts=b.pts;let cx=0,cz=0;for(const[x,z]of pts){cx+=x;cz+=z}cx/=pts.length;cz/=pts.length;if(Math.abs(cx)>790||Math.abs(cz)>790)continue;
-  let base=1e9,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const[x,z]of pts){base=Math.min(base,groundH(x,z));x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)}
-  if(x1-x0>400||z1-z0>400)continue;
-  try{const g=new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z))),{depth:b.h,bevelEnabled:false,curveSegments:1});g.rotateX(-Math.PI/2);g.translate(0,base-.3,0);g.deleteAttribute('uv');geos.push(g);BOXES.push([x0-1,x1+1,z0-1,z1+1,base+b.h+1])}catch(e){}}
- if(!geos.length)return;const mat=new THREE.MeshStandardMaterial({color:0xd9d3c7,roughness:.82,metalness:.04,envMapIntensity:.6});
- const U=THREE.BufferGeometryUtils;if(U&&U.mergeBufferGeometries){for(let k=0;k<geos.length;k+=600){const m=U.mergeBufferGeometries(geos.slice(k,k+600),false);if(m){const me=new THREE.Mesh(m,mat);me.castShadow=me.receiveShadow=true;world.add(me)}}geos.forEach(g=>g.dispose())}
- else geos.forEach(g=>{const me=new THREE.Mesh(g,mat);me.castShadow=true;world.add(me)})}
+ REAL.fmats=null;const M=facadeMats(),G={glass:[],office:[],res:[],roof:[]};let n=0;
+ for(const b of REAL.bldg){if(n>3500)break;let pts=b.pts;let cx=0,cz=0;for(const[x,z]of pts){cx+=x;cz+=z}cx/=pts.length;cz/=pts.length;if(Math.abs(cx)>790||Math.abs(cz)>790)continue;
+  let base=1e9,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,A=0;for(let i=0;i<pts.length;i++){const[x,z]=pts[i],[X,Z]=pts[(i+1)%pts.length];A+=x*Z-X*z;base=Math.min(base,groundH(x,z));x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)}
+  if(x1-x0>400||z1-z0>400||Math.abs(A)<4)continue;if(A<0)pts=pts.slice().reverse();
+  const hsh=Math.abs(Math.sin(cx*12.9898+cz*78.233)*43758.5453)%1,h=b.h,kind=h>45?(hsh<.7?'glass':'office'):h>16?(hsh<.25?'glass':hsh<.65?'office':'res'):(hsh<.15?'office':'res');
+  const y0=base-.3,y1=base+h,pos=[],uv=[];let per=hsh*FT*BAY*7;const vH=h/(FT*FLR);
+  for(let i=0;i<pts.length;i++){const[ax,az]=pts[i],[bx,bz]=pts[(i+1)%pts.length],L=Math.hypot(bx-ax,bz-az);if(L<.05)continue;const u0=per/(FT*BAY),u1=(per+L)/(FT*BAY);per+=L;
+   pos.push(ax,y0,az, bx,y1,bz, bx,y0,bz,  ax,y0,az, ax,y1,az, bx,y1,bz);uv.push(u0,0,u1,vH,u1,0, u0,0,u0,vH,u1,vH)}
+  const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));wg.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));wg.computeVertexNormals();G[kind].push(wg);
+  try{const rg=new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z))));rg.rotateX(-Math.PI/2);rg.translate(0,y1,0);rg.deleteAttribute('uv');G.roof.push(rg)}catch(e){}
+  BOXES.push([x0-1,x1+1,z0-1,z1+1,y1+1]);n++}
+ const U=THREE.BufferGeometryUtils;for(const k in G){const gs=G[k];if(!gs.length)continue;
+  for(let i=0;i<gs.length;i+=600){const part=gs.slice(i,i+600),m=U&&U.mergeBufferGeometries?U.mergeBufferGeometries(part,false):null;
+   if(m){const me=new THREE.Mesh(m,M[k]);me.castShadow=me.receiveShadow=true;world.add(me);part.forEach(g=>g.dispose())}else part.forEach(g=>{const me=new THREE.Mesh(g,M[k]);me.castShadow=me.receiveShadow=true;world.add(me)})}}
+ updateFacadeLights()}
 function makePathFromPts(pts,closed,alat=7){
  const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));const L=cum[cum.length-1]||1;
  const N=Math.max(24,Math.min(1600,Math.round(L/2.5))),p={N,len:L,closed,x:new Float32Array(N),z:new Float32Array(N),y:new Float32Array(N),vl:new Float32Array(N)};
@@ -1341,7 +1368,7 @@ function realTOD(){const s=realSun(),el=s.el/D2R;REAL.sun={el,az:((s.az/D2R)+360
  const t=el<-6?{...TOD.night}:el<2?blendTOD(TOD.night,TOD.golden,(el+6)/8):el<25?blendTOD(TOD.golden,TOD.day,(el-2)/23):{...TOD.day};
  const ce=Math.cos(s.el);t.sd=[Math.sin(s.az)*ce,Math.max(Math.sin(s.el),.04),-Math.cos(s.az)*ce];
  sceneEV=el<-6?5.5:el<2?lerp(5.5,11.6,(el+6)/8):el<25?lerp(11.6,14.6,(el-2)/23):14.6;
- const nt=el<-3?'night':el<12?'golden':'day';if(nt!==S.time){S.time=nt;REAL.timeChanged=true}return t}
+ const nt=el<-3?'night':el<12?'golden':'day';if(nt!==S.time){S.time=nt;REAL.timeChanged=true}updateFacadeLights();return t}
 /* ---- shot library, notes, printable shot sheet, take paths and re-fly ---- */
 let LIB=[];try{LIB=JSON.parse(ls.get('dsim-lib')||'[]')}catch(e){LIB=[]}
 const saveLib=()=>ls.set('dsim-lib',JSON.stringify(LIB));
