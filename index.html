@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Drone filming simulator</title>
+<meta name="claude:search" content="A 3D aerial cinematography simulator where a pilot flies a cinema drone and a camera operator runs the gimbal, lens and exposure while filming moving cars or a speedboat. Either seat can be handed to an AI. Choose a desert highway, city, coastline or mountain pass and rigs such as an Inspire-class drone, heavy-lift cinema rigs or an FPV cinelifter. Phones join as touch controllers by QR code. Dark cockpit-style screen with camera HUD, exposure meter, frame lines, mini-map and take scoring.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07090c;--panel:#0e131a;--panel2:#151c26;--line:#263241;--ink:#eef2f6;--mut:#8f9cad;--acc:#ff5a1f;--rec:#ff2d3d;--ok:#3ddc84;--warn:#ffc14d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel2);border-radius:8px;min-height:40px;padding:6px 14px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;background:#1b2430;color:var(--mut);font-size:13px;white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:#4a5566}
+.pill.on{color:var(--ink)}.pill.on::before{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.pill.ai{color:#ffd9c8}.pill.ai::before{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#pick{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:24px max(20px,env(safe-area-inset-left));background:radial-gradient(circle at 70% 10%,#2a160c,var(--bg) 60%);z-index:9}
+#pick h1{margin:0;font:700 36px/1.05 "Barlow Condensed",sans-serif}
+#pick p{margin:0;color:var(--mut)}
+#pick .big{min-height:64px;font-size:19px;font-weight:700;text-align:left;padding:10px 18px}
+#pick .big small{display:block;font-weight:400;font-size:13.5px;color:var(--mut)}
+#pick .big.acc{background:var(--acc);border-color:var(--acc);color:#140804}#pick .big.acc small{color:#3a1a0c}
+#pkCode{font:700 28px "Barlow Condensed",sans-serif;letter-spacing:.2em;text-transform:uppercase;width:150px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:#06090d;color:var(--ink)}
+#pkFound{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<section id="pick" hidden>
+ <h1>Drone filming simulator</h1>
+ <p>What should this phone be?</p>
+ <label style="display:flex;align-items:center;gap:12px;color:var(--mut)">Session <input id="pkCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE"></label>
+ <div id="pkFound"></div>
+ <button class="big acc" id="pkPilot">Pilot controls<small>Two sticks, take-off, return home, flight modes</small></button>
+ <button class="big acc" id="pkCam">Camera controls<small>Pan and tilt, zoom, iris, ISO, record</small></button>
+ <button class="big" id="pkHost">Simulator screen<small>Run the 3D view on this device</small></button>
+ <p id="pkNote"></p>
+</section>
+
+<style>
+#host{position:fixed;inset:0}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font:600 22px "Barlow Condensed",sans-serif;color:var(--mut);background:var(--bg);z-index:5}
+.mask{position:absolute;background:rgba(0,0,0,.62);pointer-events:none}
+#grid{position:absolute;pointer-events:none;border:1px solid rgba(255,255,255,.35);background:
+ linear-gradient(to right,transparent calc(33.33% - .5px),rgba(255,255,255,.28) 0,rgba(255,255,255,.28) calc(33.33% + .5px),transparent 0,transparent calc(66.66% - .5px),rgba(255,255,255,.28) 0,rgba(255,255,255,.28) calc(66.66% + .5px),transparent 0),
+ linear-gradient(to bottom,transparent calc(33.33% - .5px),rgba(255,255,255,.28) 0,rgba(255,255,255,.28) calc(33.33% + .5px),transparent 0,transparent calc(66.66% - .5px),rgba(255,255,255,.28) 0,rgba(255,255,255,.28) calc(66.66% + .5px),transparent 0)}
+#grid.nogrid{background:none}
+#cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;background:linear-gradient(#fff,#fff) center/2px 100% no-repeat,linear-gradient(#fff,#fff) center/100% 2px no-repeat;opacity:.55}
+#top{position:absolute;left:0;right:0;top:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;background:linear-gradient(rgba(0,0,0,.72),transparent);font-size:14px;pointer-events:none}
+#top>*{pointer-events:auto}
+.rec{display:flex;align-items:center;gap:8px;font:700 20px "Barlow Condensed",sans-serif}
+#recDot{width:14px;height:14px;border-radius:50%;background:#555;display:inline-block}
+#recDot.on{background:var(--rec);box-shadow:0 0 12px var(--rec);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+#camInfo,#lensInfo{color:#dfe6ee;white-space:nowrap}#camInfo{flex:1 1 0;overflow:hidden;text-overflow:ellipsis}
+#lensInfo b{color:var(--acc)}
+#viewLbl{font:700 13px "Barlow Condensed",sans-serif;letter-spacing:.08em;background:var(--acc);color:#111;padding:2px 8px;border-radius:4px}
+#exp{display:inline-flex;align-items:center;gap:6px;font:600 14px "Barlow Condensed",sans-serif}
+#expBar{position:relative;width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,#3d6bff,#2a3442 35%,#2a3442 65%,#ff4d4d)}
+#expBar i{position:absolute;top:-3px;width:3px;height:14px;background:#fff;border-radius:2px;margin-left:-1px}
+#exp.bad{color:var(--warn)}
+#conn{display:flex;gap:6px;flex-wrap:wrap}
+#bSetup,#bView{min-height:36px;background:rgba(14,19,26,.85)}
+#brief{position:absolute;top:60px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(14,19,26,.82);border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 12px;font-size:14px;max-width:min(700px,92vw)}
+#brief b{color:var(--acc);white-space:nowrap}
+#brief button{min-height:30px;padding:2px 10px;font-size:13px}
+#score{color:var(--ok);white-space:nowrap;font-weight:600}
+#map{position:absolute;left:12px;top:104px;width:170px;height:170px;border-radius:50%;border:1px solid var(--line);background:rgba(7,9,12,.75)}
+#pip{position:absolute;right:12px;bottom:72px;border:2px solid rgba(255,255,255,.75);border-radius:6px;pointer-events:none}
+#pip span{position:absolute;left:6px;top:4px;font:700 12px "Barlow Condensed",sans-serif;letter-spacing:.06em;background:rgba(0,0,0,.6);padding:1px 6px;border-radius:3px}
+#tel{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:center;padding:12px 14px;background:linear-gradient(transparent,rgba(0,0,0,.8));font:600 16px "Barlow Condensed",sans-serif;pointer-events:none}
+#tel span{color:var(--mut);font-weight:500;margin-right:5px;font-size:13px}
+#tel .warn{color:var(--warn)}
+#alert{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font:700 30px "Barlow Condensed",sans-serif;color:var(--warn);text-shadow:0 2px 10px #000;pointer-events:none;text-align:center}
+#comms{position:absolute;left:12px;bottom:62px;width:min(440px,62vw);display:flex;flex-direction:column-reverse;gap:3px;pointer-events:none;font-size:14px}
+#comms div{background:rgba(7,9,12,.74);padding:3px 10px;border-radius:6px;border-left:3px solid var(--line);opacity:.96}
+#comms b{font:700 13px "Barlow Condensed",sans-serif;margin-right:7px;letter-spacing:.04em}
+#comms .AD{border-color:#ffd54d}#comms .AD b{color:#ffd54d}#comms .PIC{border-color:#ff8a5c}#comms .PIC b{color:#ff8a5c}#comms .CAM{border-color:#7cc4ff}#comms .CAM b{color:#7cc4ff}#comms .VEH{border-color:#b5e48c}#comms .VEH b{color:#b5e48c}
+.plan{margin-top:10px;display:grid;gap:4px;font-size:14px}.plan div{padding:6px 10px;border-radius:8px;background:var(--panel2);color:#c9d6e2}.plan .w{color:var(--warn);background:#2a2110}
+#takes button{min-height:30px;padding:0 10px;margin-left:6px;font-size:13px}#takes .circ{color:var(--acc);font-weight:700}
+#toast{position:absolute;left:50%;bottom:88px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 16px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+@media(max-width:760px){#map{width:110px;height:110px;top:100px}#brief{top:auto;bottom:120px}#camInfo{display:none}}
+</style>
+<div id="host" hidden>
+ <canvas id="gl"></canvas>
+ <div id="loading">Loading 3D engine…</div>
+ <div id="mT" class="mask"></div><div id="mB" class="mask"></div><div id="mL" class="mask"></div><div id="mR" class="mask"></div>
+ <div id="grid"></div><div id="cross"></div>
+ <header id="top">
+  <div class="rec"><i id="recDot"></i><b id="tc">00:00:00:00</b></div>
+  <span id="viewLbl">CAMERA</span>
+  <div id="camInfo"></div>
+  <div id="lensInfo"></div>
+  <div id="exp"><span id="expTxt">EXP</span><span id="expBar"><i id="expNeedle"></i></span></div>
+  <div id="conn"><span id="cP" class="pill">Pilot</span><span id="cC" class="pill">Camera</span></div>
+  <button id="bView" title="Cycle view (V)">View</button>
+  <button id="bSetup" title="Setup (Tab)">Setup</button>
+ </header>
+ <div id="brief"><b id="runSt">Shot</b><span id="briefTxt"></span><span id="score"></span><button id="bBrief">Next shot</button></div>
+ <canvas id="map" width="340" height="340"></canvas>
+ <div id="pip"><span id="pipLbl">PILOT FPV</span></div>
+ <footer id="tel"></footer>
+ <div id="alert"></div>
+ <div id="comms"></div>
+ <div id="toast"></div>
+
+<style>
+#setup{position:absolute;inset:0;background:rgba(5,7,10,.74);backdrop-filter:blur(3px);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:24px 14px;z-index:4}
+#setup:not(.open){display:none}
+.sbox{width:min(1200px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.shead{padding:22px 24px 14px;background:linear-gradient(110deg,#1a120c,var(--panel) 55%);border-bottom:1px solid var(--line)}
+.shead h1{margin:0;font:700 42px/1.05 "Barlow Condensed",sans-serif}
+.shead p{margin:6px 0 0;color:var(--mut);max-width:75ch}
+.sgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.col{padding:8px 24px 22px}
+.col+.col{border-left:1px solid var(--line);background:#0b1016}
+h2{font:600 15px "Barlow Condensed",sans-serif;letter-spacing:.06em;color:var(--mut);margin:18px 0 8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.card{text-align:left;padding:10px 12px;border-radius:10px;min-height:64px;display:flex;flex-direction:column;gap:2px}
+.card b{font:600 17px "Barlow Condensed",sans-serif}
+.card small{color:var(--mut);font-size:13px;line-height:1.3}
+.card.sel,.chip.sel{border-color:var(--acc);background:#2a1810;box-shadow:inset 0 0 0 1px var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border-radius:99px;min-height:38px;padding:4px 14px}
+.chip:disabled{opacity:.35;cursor:not-allowed}
+.row{display:flex;align-items:center;gap:12px;margin-top:10px;color:var(--mut)}
+.row b{color:var(--ink);min-width:72px}
+.row input{flex:1;accent-color:var(--acc);height:28px}
+.note{color:var(--mut);font-size:13.5px;margin:6px 0 0}
+.two{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center}
+.two>span{color:var(--mut);font-size:14px}
+.qrs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.qrs figure{margin:0;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.qr{background:#fff;padding:8px;border-radius:8px;width:100%;max-width:180px;aspect-ratio:1;display:grid;place-items:center;color:#111;font-size:13px;text-align:center}
+.qr img,.qr canvas{width:100%!important;height:auto!important;display:block}
+.qrs figcaption{display:flex;gap:8px;align-items:center;font-weight:600}
+.code{display:flex;align-items:center;gap:10px;margin:12px 0 0;color:var(--mut)}
+.code b{font:700 26px "Barlow Condensed",sans-serif;color:var(--ink);letter-spacing:.14em}
+details{margin-top:10px;color:var(--mut);font-size:13.5px}
+details code{display:block;word-break:break-all;color:var(--ink);background:#06090d;padding:6px 8px;border-radius:6px;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+td{padding:4px 6px;border-bottom:1px solid #1c2531;vertical-align:top}
+td:first-child{color:var(--ink);white-space:nowrap;font-weight:600}
+td:last-child{color:var(--mut)}
+#takes{margin:0;padding-left:20px;color:var(--mut);font-size:14px}
+#takes li{margin:4px 0}#takes b{color:var(--ink)}
+.sfoot{display:flex;gap:12px;align-items:center;justify-content:flex-end;padding:14px 24px;border-top:1px solid var(--line);background:#0b1016}
+.sfoot span{color:var(--mut);margin-right:auto;font-size:13.5px}
+.primary{background:var(--acc);border-color:var(--acc);color:#140804;font-weight:700;min-width:140px;font-size:17px}
+@media(max-width:880px){.sgrid{grid-template-columns:minmax(0,1fr)}.col+.col{border-left:0;border-top:1px solid var(--line)}.shead h1{font-size:32px}}
+</style>
+ <section id="setup" class="open" aria-label="Setup">
+  <div class="sbox">
+   <div class="shead"><h1>Drone filming simulator</h1><p>Pick a location, a subject and a cinema rig. Put a person or an AI in each seat, link phones by QR code, then fly the shot.</p></div>
+   <div class="sgrid">
+    <div class="col">
+     <h2>Location</h2><div class="cards" id="oEnv"></div>
+     <h2>What to film</h2><div class="chips" id="oSubj"></div>
+     <label class="row">Vehicle top speed <b id="spdV"></b><input type="range" id="spd" min="20" max="200" step="5"></label>
+     <p class="note">Vehicles brake for corners like real drivers.</p>
+     <h2>Shot plan</h2><div class="chips" id="oShot"></div>
+     <div class="two" style="margin-top:8px"><span>Side</span><div class="chips" id="oSide"></div></div>
+     <label class="row">Distance <b id="pdV"></b><input type="range" id="pd" min="0" max="300" step="1"></label>
+     <label class="row">Height AGL <b id="phV"></b><input type="range" id="ph" min="1" max="115" step=".5"></label>
+     <h2>How the scene runs</h2><div class="chips" id="oRuns"></div>
+     <label class="row">Run length A→B <b id="rlV"></b><input type="range" id="rl" min="200" max="1500" step="50"></label>
+     <div id="planOut" class="plan"></div>
+     <h2>Light and weather</h2><div class="chips" id="oTime"></div>
+     <label class="row">Mean wind <b id="windV"></b><input type="range" id="wind" min="0" max="14" step="1"></label>
+     <h2>Cinema rig</h2><div class="cards" id="oDrone"></div>
+     <h2>Lens</h2><div class="chips" id="oLens"></div><p class="note" id="lensNote"></p>
+     <h2>Exposure</h2>
+     <div class="two"><span>ISO</span><div class="chips" id="oIso"></div><span>Iris</span><div class="chips" id="oIris"></div><span>ND</span><div class="chips" id="oNd"></div></div>
+     <p class="note" id="expNote"></p>
+     <h2>Frame lines and gimbal feel</h2><div class="chips" id="oFrame"></div><div class="chips" id="oGsm" style="margin-top:6px"></div>
+    </div>
+    <div class="col">
+     <h2>Crew</h2>
+     <div class="two"><span>Pilot</span><div class="chips" id="oPilot"></div><span>Camera</span><div class="chips" id="oCamOp"></div></div>
+     <p class="note" id="crewNote"></p><div class="chips" id="oVoice" style="margin-top:8px"></div>
+     <h2>Phone controllers</h2>
+     <p class="note" id="qrNote"></p>
+     <div class="qrs">
+      <figure><div id="qrP" class="qr"></div><figcaption>Pilot <span id="sP" class="pill">waiting</span></figcaption></figure>
+      <figure><div id="qrC" class="qr"></div><figcaption>Camera <span id="sC" class="pill">waiting</span></figcaption></figure>
+     </div>
+     <p class="code">Session <b id="code">----</b> <button id="newCode">New code</button></p>
+     <p class="note" id="netNote"></p>
+     <details><summary>Links to open by hand</summary><code id="urlP"></code><button id="cpP">Copy pilot link</button> <code id="urlC"></code><button id="cpC">Copy camera link</button></details>
+     <h2>Keyboard and gamepad</h2>
+     <table><tbody>
+      <tr><td>W S · A D</td><td>Throttle · yaw (left stick, mode 2)</td></tr>
+      <tr><td>Arrow keys</td><td>Pitch · roll (right stick)</td></tr>
+      <tr><td>J L · I K</td><td>Gimbal pan · tilt</td></tr>
+      <tr><td>U O</td><td>Zoom (zoom lenses only)</td></tr>
+      <tr><td>[ ]</td><td>Change prime lens (on the ground only)</td></tr>
+      <tr><td>9 0 · Y · N M</td><td>Iris close · open · ISO · ND up/down</td></tr>
+      <tr><td>T · H · R · C</td><td>Take off or land · return home · record · recenter</td></tr>
+      <tr><td>1 2 3 · P</td><td>Cine · Normal · Sport · toggle AI pilot</td></tr>
+      <tr><td>Space</td><td>Pilot: ready at first position</td></tr>
+      <tr><td>V · G · B · Tab</td><td>View · grid · next set-up · setup</td></tr>
+      <tr><td>Gamepad</td><td>Pad 1 flies (A take off, B home, X rec, triggers tilt). Pad 2 runs the gimbal.</td></tr>
+     </tbody></table>
+     <h2>Rushes · camera report</h2><ol id="takes"><li>No takes yet.</li></ol><button id="cpRush" style="margin-top:8px">Copy camera report (CSV)</button>
+    </div>
+   </div>
+   <div class="sfoot"><span>Rig figures are approximate, tuned for realistic feel.</span><button id="fly" class="primary">Fly</button></div>
+  </div>
+ </section>
+</div>
+
+<style>
+#ctl{position:fixed;inset:0;display:flex;flex-direction:column;background:#06080b;touch-action:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#ctlVid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:0}
+#ctlNoVid{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);color:#4d5968;font:600 15px Barlow,sans-serif;text-align:center;width:60%;z-index:0;pointer-events:none}
+.cbar{position:relative;z-index:1;display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(14,19,26,.85);flex-wrap:wrap}
+.cbar b{font:700 20px "Barlow Condensed",sans-serif;color:var(--acc)}
+#ctlStat{color:var(--mut);font-size:14px}
+#ctlTel{margin-left:auto;font:600 15px "Barlow Condensed",sans-serif}
+#bFull,#bSwap{min-height:34px;padding:2px 10px;font-size:13px}
+.cbody{position:relative;z-index:1;flex:1;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;padding:12px 12px 34px;align-items:center;min-height:0}
+.stick{position:relative;aspect-ratio:1;width:min(100%,340px,calc(100dvh - 140px));justify-self:center;border-radius:50%;background:radial-gradient(circle,rgba(24,33,44,.55) 0 58%,rgba(17,24,33,.55) 59%);border:2px solid rgba(255,255,255,.18);touch-action:none}
+.stick span,.pad span{position:absolute;left:0;right:0;bottom:-24px;text-align:center;color:#c9d2dc;font-size:12.5px;pointer-events:none;text-shadow:0 1px 3px #000}
+.knob{position:absolute;left:50%;top:50%;width:34%;height:34%;margin:-17% 0 0 -17%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ff8a5c,var(--acc));box-shadow:0 4px 18px rgba(255,90,31,.45);pointer-events:none;opacity:.92}
+.pad{position:relative;border-radius:14px;background:rgba(17,24,33,.55);border:2px solid rgba(255,255,255,.18);touch-action:none}
+.pad .knob{width:52px;height:52px;margin:-26px 0 0 -26px}
+.padY{width:80px;height:min(64vh,300px);justify-self:center}
+.padX{height:56px;width:100%;margin-bottom:18px}
+.cmid{display:flex;flex-direction:column;gap:8px;min-width:170px;max-width:230px}
+.cmid button{min-height:44px;font-weight:600;background:rgba(21,28,38,.86)}
+.seg{display:flex;gap:4px}.seg button{flex:1;min-height:40px;padding:2px}
+.seg button.sel{background:var(--acc);color:#140804;border-color:var(--acc)}
+.recb{background:rgba(58,14,18,.9)!important;border-color:var(--rec)!important;color:#ffd9dc}.recb.on{background:var(--rec)!important;color:#fff}
+#ctlAI{position:absolute;left:50%;top:58px;transform:translateX(-50%);z-index:2;background:var(--acc);color:#140804;font-weight:700;padding:4px 14px;border-radius:99px}
+#ctlCall{position:relative;z-index:1;padding:4px 12px;font:600 15px Barlow,sans-serif;color:#ffd54d;background:rgba(7,9,12,.7);min-height:26px}
+#ctlHint{position:fixed;inset:auto 0 0 0;padding:8px;text-align:center;font-size:13px;color:var(--warn);background:#140f06;z-index:3}
+@media(orientation:portrait){#ctlPilot,#ctlCam{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}.cmid{grid-column:1/3;grid-row:1;max-width:none;flex-direction:row;flex-wrap:wrap}.cmid>*{flex:1 1 30%}#ctlPilot .stick,#ctlCam .stick,#ctlCam .pad{grid-row:2}#ctlCam{grid-template-columns:1fr auto}}
+</style>
+<div id="ctl" hidden>
+ <video id="ctlVid" autoplay playsinline muted hidden></video>
+ <div id="ctlNoVid">Watch the simulator screen. Live video on the phone works in the version outside Claude.</div>
+ <div class="cbar"><b id="ctlRole">Pilot</b><span id="ctlDot" class="pill">Connecting</span><span id="ctlStat"></span><span id="ctlTel"></span><button id="bSwap">Switch seat</button><button id="bFull">Full screen</button></div>
+ <div id="ctlAI" hidden>AI is flying · tap Take over</div>
+ <div id="ctlCall"></div>
+ <div id="ctlPilot" class="cbody" hidden>
+  <div class="stick" id="stL"><div class="knob"></div><span>Throttle · Yaw</span></div>
+  <div class="cmid">
+   <button data-c="takeoff" id="bTO">Take off</button>
+   <button data-c="rth">Return home</button>
+   <div class="seg" id="modeSeg"><button data-m="0">Cine</button><button data-m="1" class="sel">Normal</button><button data-m="2">Sport</button></div>
+   <div class="pad padX" id="tiltPad"><div class="knob"></div><span>Gimbal tilt dial</span></div>
+   <div class="seg"><button data-c="ready">Ready</button><button data-c="rec" class="recb" id="bRecP">● Rec</button><button data-c="aipilot" id="bAIP">AI</button></div>
+  </div>
+  <div class="stick" id="stR"><div class="knob"></div><span>Pitch · Roll</span></div>
+ </div>
+ <div id="ctlCam" class="cbody" hidden>
+  <div class="stick" id="stG"><div class="knob"></div><span>Pan · Tilt</span></div>
+  <div class="cmid">
+   <div class="seg"><button data-c="rec" class="recb" id="bRecC">● Record</button><button data-c="center">Recenter</button></div>
+   <div class="seg" id="gsSeg"><button data-g="0">Slow</button><button data-g="1" class="sel">Med</button><button data-g="2">Fast</button></div>
+   <div class="seg"><button data-c="iris" data-v="1">Close iris</button><button data-c="iris" data-v="-1">Open iris</button></div>
+   <div class="seg"><button data-c="iso">ISO</button><button data-c="nd" data-v="-1">ND −</button><button data-c="nd" data-v="1">ND +</button></div>
+   <div class="seg"><button data-c="aicam" id="bAIC">AI camera</button></div>
+  </div>
+  <div class="pad padY" id="zoomPad"><div class="knob"></div><span>Zoom</span></div>
+ </div>
+ <div id="ctlHint" hidden></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const num=v=>Number.isFinite(+v)?clamp(+v,-1,1):0;
+const D2R=Math.PI/180,G0=9.81;
+const ARTIFACT_URL='https://claude.ai/artifact/5LEwXZTwpEmbEH9xAteAJM';
+const LIBS=window.SIM_LIBS||{three:'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',qr:'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',peer:'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'};
+const IN_CLAUDE=!!(window.claude&&window.claude.use)||/claude/i.test(location.hostname);
+const BASE_URL=IN_CLAUDE?ARTIFACT_URL:location.href.split('#')[0];
+const EXB=(window.SIM_LIBS&&window.SIM_LIBS.ex)||'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/';
+const EXTRAS=['shaders/CopyShader.js','shaders/LuminosityHighPassShader.js','postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/ShaderPass.js','postprocessing/UnrealBloomPass.js','objects/Sky.js','objects/Water.js'];
+const load=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Could not load '+src));document.head.appendChild(s)});
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let roomP=null;const getRoom=()=>roomP||(roomP=(async()=>{try{return window.claude?.use?await window.claude.use('room'):null}catch(e){return null}})());
+const joinRoom=async(room,code)=>{try{if(room.join){const r=await room.join('dsim-'+code);if(r)return r}}catch(e){}return room};
+const PeerCtor=()=>window.Peer||(window.peerjs&&(window.peerjs.Peer||window.peerjs.default));
+const peerId=code=>'novadsim-'+code.toLowerCase();
+
+/* transport: Claude room inside Claude, PeerJS WebRTC outside */
+async function netHost(code){
+ if(IN_CLAUDE){const room=await getRoom();if(!room)return null;const R=await joinRoom(room,code);
+  return{kind:'room',base:room,emit:(t,d)=>{try{R.emit(t,{...d,k:code})}catch(e){}},on:(t,f)=>{try{R.on(t,x=>{if(x&&x.k===code)f(x)})}catch(e){}},close:()=>{try{R.leave&&R.leave()}catch(e){}}}}
+ try{await load(LIBS.peer)}catch(e){return null}
+ const PeerC=PeerCtor();if(!PeerC)return null;
+ return new Promise(res=>{const H={},conns=new Set(),api={kind:'peer',conns,onHello:null,emit:(t,d)=>{for(const c of conns)if(c.open)try{c.send({t,d})}catch(e){}},on:(t,f)=>(H[t]=H[t]||[]).push(f)};
+  const peer=new PeerC(peerId(code));api.peer=peer;api.close=()=>{try{peer.destroy()}catch(e){}};
+  peer.on('open',()=>res(api));
+  peer.on('error',e=>{if(e.type==='unavailable-id'){api.taken=true;res(api)}else api.err=e.type});
+  peer.on('connection',c=>{conns.add(c);c.on('data',m=>{if(!m||typeof m!=='object'||typeof m.t!=='string')return;if(m.t==='hello'&&api.onHello)api.onHello(c,m.d&&m.d.role);(H[m.t]||[]).forEach(f=>f(m.d))});c.on('close',()=>conns.delete(c));c.on('error',()=>conns.delete(c))});
+  setTimeout(()=>res(api),9000)})}
+async function netPhone(code,role,onStream){
+ if(IN_CLAUDE){const room=await getRoom();if(!room)return null;const R=await joinRoom(room,code);return{kind:'room',emit:(t,d)=>{try{R.emit(t,{...d,k:code})}catch(e){}},on:(t,f)=>{try{R.on(t,x=>{if(x&&x.k===code)f(x)})}catch(e){}}}}
+ try{await load(LIBS.peer)}catch(e){return null}
+ const PeerC=PeerCtor();if(!PeerC)return null;
+ const H={};let conn=null;const peer=new PeerC();
+ const api={kind:'peer',emit:(t,d)=>{if(conn&&conn.open)try{conn.send({t,d})}catch(e){}},on:(t,f)=>(H[t]=H[t]||[]).push(f)};
+ let busy=false;const connect=()=>{if(busy)return;busy=true;conn=peer.connect(peerId(code),{serialization:'json'});
+  conn.on('open',()=>{busy=false;conn.send({t:'hello',d:{role}})});
+  conn.on('data',m=>{if(m&&typeof m==='object'&&typeof m.t==='string')(H[m.t]||[]).forEach(f=>f(m.d))});
+  conn.on('close',()=>{busy=false;setTimeout(connect,1500)});conn.on('error',()=>{busy=false})};
+ peer.on('open',connect);
+ peer.on('call',call=>{call.answer();call.on('stream',s=>onStream(s))});
+ peer.on('error',e=>{busy=false;if(e.type==='peer-unavailable')setTimeout(connect,2500)});
+ return api}
+
+/* ---------- routing ---------- */
+const hm=location.hash.match(/^#ctl-([A-Za-z0-9]{4})-(pilot|camera)$/i);
+const isPhone=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<820;
+if(hm)startController(hm[1].toUpperCase(),hm[2].toLowerCase());
+else if(isPhone)showPicker();
+else startHost();
+
+function showPicker(){
+ $('pick').hidden=false;const inp=$('pkCode');inp.value=ls.get('dsim-last')||'';
+ const found=new Set();
+ const go=role=>{const c=inp.value.trim().toUpperCase();if(!/^[A-Z0-9]{4}$/.test(c)){$('pkNote').textContent='Type the 4-character session code shown on the simulator screen.';inp.focus();return}ls.set('dsim-last',c);$('pick').hidden=true;startController(c,role)};
+ $('pkPilot').onclick=()=>go('pilot');$('pkCam').onclick=()=>go('camera');$('pkHost').onclick=()=>{$('pick').hidden=true;startHost()};
+ $('pkNote').textContent=IN_CLAUDE?'Looking for open simulator screens…':'Type the code from the simulator screen.';
+ if(IN_CLAUDE)getRoom().then(room=>{if(!room){$('pkNote').textContent='The live link is unavailable here. Type the code anyway, or use the version outside Claude.';return}
+  try{room.on('hello',d=>{const c=d&&typeof d.code==='string'?d.code.toUpperCase():'';if(!/^[A-Z0-9]{4}$/.test(c)||found.has(c))return;found.add(c);
+   const b=document.createElement('button');b.className='chip';b.textContent='Screen '+c;b.onclick=()=>{inp.value=c};$('pkFound').appendChild(b);if(found.size===1&&!inp.value)inp.value=c;$('pkNote').textContent='Found an open simulator screen. Pick your seat.'})}catch(e){}});
+}
+
+/* ================= PHONE CONTROLLER ================= */
+function startController(code,role){
+ $('host').hidden=true;$('pick').hidden=true;$('ctl').hidden=false;
+ document.title=(role==='pilot'?'Pilot':'Camera')+' controller';
+ $('ctlRole').textContent=role==='pilot'?'Pilot':'Camera';
+ $(role==='pilot'?'ctlPilot':'ctlCam').hidden=false;
+ const st={};let touching=0,N=null,lastTel=0,lastSend=0,cmdN=0,ai=false;
+ function pad(el,axes,key){
+  const k=el.querySelector('.knob');let id=null;const s={x:0,y:0};st[key]=s;
+  const set=e=>{const r=el.getBoundingClientRect(),rx=r.width/2*.78,ry=r.height/2*.78;
+   let x=(e.clientX-r.left-r.width/2)/rx,y=-(e.clientY-r.top-r.height/2)/ry;
+   if(axes==='y')x=0;if(axes==='x')y=0;const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}
+   s.x=x;s.y=y;k.style.transform=`translate(${x*rx}px,${-y*ry}px)`};
+  el.addEventListener('pointerdown',e=>{if(id!==null)return;id=e.pointerId;try{el.setPointerCapture(id)}catch(_){}touching++;set(e);e.preventDefault()});
+  el.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e)});
+  const up=e=>{if(e.pointerId!==id)return;id=null;touching=Math.max(0,touching-1);s.x=s.y=0;k.style.transform=''};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);
+ }
+ if(role==='pilot'){pad($('stL'),'xy','L');pad($('stR'),'xy','R');pad($('tiltPad'),'x','T')}
+ else{pad($('stG'),'xy','G');pad($('zoomPad'),'y','Z')}
+ const payload=()=>role==='pilot'?{lx:st.L.x,ly:st.L.y,rx:st.R.x,ry:st.R.y,tl:st.T.x}:{px:st.G.x,py:st.G.y,z:st.Z.y};
+ const send=(t,d)=>{N&&N.emit(t,d)};
+ const cmd=(c,v)=>{const d={c,v,id:role[0]+Date.now()+'-'+(cmdN++)};send('cmd',d);setTimeout(()=>send('cmd',d),140);try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}};
+ document.querySelectorAll('#ctl [data-c]').forEach(b=>b.addEventListener('click',()=>cmd(b.dataset.c,b.dataset.v!=null?+b.dataset.v:undefined)));
+ document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>cmd('mode',+b.dataset.m)));
+ document.querySelectorAll('#gsSeg button').forEach(b=>b.addEventListener('click',()=>{cmd('gspeed',+b.dataset.g);document.querySelectorAll('#gsSeg button').forEach(x=>x.classList.toggle('sel',x===b))}));
+ $('ctlAI').onclick=()=>cmd(role==='pilot'?'aipilot':'aicam',0);
+ $('bFull').onclick=()=>{try{const p=document.documentElement.requestFullscreen?.();p&&p.catch(()=>{})}catch(e){}};
+ $('bSwap').onclick=()=>{location.hash='';location.reload()};
+ if(!IN_CLAUDE)$('ctlNoVid').textContent='Connecting video…';
+ setInterval(()=>{const now=performance.now();if(N&&(touching||now-lastSend>250)){send(role==='pilot'?'pi':'ca',payload());lastSend=now}},50);
+ setInterval(()=>{const ok=N&&performance.now()-lastTel<2500;$('ctlDot').classList.toggle('on',!!ok);$('ctlDot').textContent=ok?'Linked':(N?'Waiting':'Offline');
+  $('ctlStat').textContent=!N?$('ctlStat').textContent:ok?'Session '+code:'Open the simulator screen, session '+code;
+  const hint=$('ctlHint');const port=innerHeight>innerWidth&&role==='pilot';hint.hidden=!port;hint.textContent='Turn your phone sideways for two-stick flying.'},500);
+ (async()=>{
+  $('ctlStat').textContent='Connecting…';
+  N=await netPhone(code,role,s=>{const v=$('ctlVid');v.srcObject=s;v.hidden=false;$('ctlNoVid').hidden=true;v.play&&v.play().catch(()=>{})});
+  if(!N){$('ctlStat').textContent=IN_CLAUDE?'Live link unavailable here. Open the link in Claude, signed in.':'Could not reach the link service. Check the connection.';return}
+  if(N.kind==='peer')send('hello',{role});
+  N.on('tel',d=>{if(!d||typeof d!=='object')return;lastTel=performance.now();
+   const f=v=>Number.isFinite(+v)?(+v).toFixed(0):'–';
+   $('ctlTel').textContent=role==='pilot'
+    ?`ALT ${f(d.a)} m · D ${f(d.d)} m · ${f(d.hs)} m/s · BAT ${f(d.b)}% · ${['C','N','S'][d.m|0]||'N'}`
+    :`${d.r?'● ':''}${String(d.tc||'').slice(0,11)} · ${String(d.lens||'').slice(0,26)} · EXP ${Number.isFinite(+d.ev)?(+d.ev>0?'+':'')+(+d.ev).toFixed(1):'–'}`;
+   $('bTO').textContent=d.f?'Land':'Take off';
+   for(const id of['bRecP','bRecC']){const b=$(id);b.classList.toggle('on',!!d.r);b.textContent=d.r?'■ Stop':(id==='bRecP'?'● Rec':'● Record')}
+   document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('sel',+b.dataset.m===(d.m|0)));
+   ai=role==='pilot'?!!d.ap:!!d.ac;const a=$('ctlAI');a.hidden=!ai;a.textContent=(role==='pilot'?'AI is flying':'AI is operating the camera')+' · tap to take over';
+   $('ctlCall').textContent=typeof d.cm==='string'?d.cm.slice(0,140):'';$('bAIP').classList.toggle('sel',!!d.ap);$('bAIC').classList.toggle('sel',!!d.ac);
+  });
+ })();
+}
+
+/* ================= HOST / SIMULATOR ================= */
+function startHost(){
+$('host').hidden=false;
+const ENVS=[
+ {id:'desert',name:'Desert highway',tag:'Dunes and a long empty road. Long lenses, speed runs.',ev:14.6},
+ {id:'city',name:'City downtown',tag:'Grid streets, towers and a supertall to reveal.',ev:14.2},
+ {id:'coast',name:'Coastline',tag:'Beach road, marina towers, open water.',ev:14.6},
+ {id:'mountain',name:'Mountain pass',tag:'Hairpins, pines and ridgelines.',ev:14.4}];
+const SUBJ=[{id:'sports',name:'Sports car',len:4.5},{id:'suv',name:'Off-road SUV',len:4.8},{id:'chase',name:'Car chase',len:4.5},{id:'convoy',name:'Convoy of three',len:4.8},{id:'boat',name:'Speedboat',env:'coast',len:8},{id:'none',name:'Scenery only',len:40}];
+const TIMES=[{id:'day',name:'Midday',dEV:0},{id:'golden',name:'Golden hour',dEV:-3},{id:'night',name:'Night',dEV:-8.6}];
+const RIGS=[
+ {id:'inspire3',name:'DJI Inspire 3',cam:'Zenmuse X9-8K Air',tag:'Full-frame 8K, 360° pan, arms lift in flight, obstacle braking',
+  vmax:26,up:8,dn:8,yaw:150,tilt:35,tau:.16,twr:2.3,ws:1,flight:28,size:1,col:0x2c3036,fold:true,pan:true,gt:[-90,30],sense:true,
+  sw:36,res:'8K 25p · ProRes RAW',lens:[18,24,35,50],lp:'DL ',iso:[800,1600,3200,4000],ndFlight:false,gr:[90,180]},
+ {id:'altax',name:'Freefly Alta X Gen2 + ARRI',cam:'ARRI Alexa Mini LF on Movi Pro',tag:'Heavy lift, Signature Primes, internal ND, slow and steady',
+  vmax:20,up:5,dn:4,yaw:90,tilt:28,tau:.32,twr:1.9,ws:.72,flight:16,size:1.8,col:0x1d2024,pan:true,gt:[-90,45],
+  sw:36.7,res:'4.5K ARRIRAW 25p',lens:[18,25,35,47,75],lp:'Signature ',iso:[400,800,1600,3200],ndFlight:true,gr:[60,120]},
+ {id:'altaxr',name:'Freefly Alta X Gen2 + RED',cam:'RED V-Raptor 8K VV on Movi Carbon',tag:'Lighter cinema build, quicker than the ARRI rig',
+  vmax:22,up:6,dn:5,yaw:110,tilt:30,tau:.26,twr:2.2,ws:.8,flight:20,size:1.8,col:0x23262b,pan:true,gt:[-90,45],
+  sw:40.96,res:'8K R3D 25p',lens:[18,25,35,50,85],lp:'Prime ',iso:[400,800,1600,3200],ndFlight:false,gr:[70,140]},
+ {id:'x8',name:'Heavy-lift X8 octocopter',cam:'ARRI Alexa 35 + Angénieux 37–102 mm on Ronin 2',tag:'Studio rig with a real zoom and internal ND. Needs space.',
+  vmax:18,up:5,dn:3.5,yaw:70,tilt:25,tau:.42,twr:1.8,ws:.62,flight:12,size:2.3,col:0x15171a,pan:true,gt:[-90,40],octo:true,
+  sw:27.99,res:'4.6K ARRIRAW 25p',lens:[37,102],zoom:true,iso:[400,800,1600,3200,6400],ndFlight:true,gr:[50,100]},
+ {id:'cine',name:'FPV cinelifter',cam:'RED Komodo 6K, fixed uptilt',tag:'Car-chase specialist: fast and close, camera rolls with the drone',
+  vmax:33,up:12,dn:10,yaw:300,tilt:55,tau:.07,twr:4.2,ws:1.3,flight:6,size:.55,col:0x18191b,fpv:true,pan:false,gt:[0,40],
+  sw:27.03,res:'6K R3D 25p',lens:[12],lp:'Laowa ',iso:[400,800,1600,3200],ndFlight:false,gr:[0,0]}];
+const MODES=[{n:'Cine',k:.3,t:.45,yk:.3,r:1.2},{n:'Normal',k:.65,t:.75,yk:.6,r:2.2},{n:'Sport',k:1,t:1,yk:1,r:3.2}];
+const IRIS=[1.8,2,2.8,4,5.6,8,11,16];
+const SHOTS=[
+ {id:'chase',name:'Chase',d:18,h:6,frac:.35,desc:'Behind the vehicle at its speed'},
+ {id:'side',name:'Side track',d:25,h:5,frac:.45,desc:'Parallel to the vehicle with lead room'},
+ {id:'orbit',name:'Orbit',d:30,h:12,frac:.3,desc:'Circles the moving vehicle'},
+ {id:'top',name:'Top-down',d:0,h:40,frac:.25,desc:'Gimbal at −90°, tracking overhead'},
+ {id:'reveal',name:'Reveal rise',d:50,h:35,frac:.15,desc:'Starts low ahead and rises as it arrives'},
+ {id:'flyover',name:'Fly-over',d:80,h:15,frac:.3,desc:'Head-on, passes over the vehicle'},
+ {id:'pullback',name:'Pull-back lead',d:45,h:20,frac:.35,desc:'Ahead of the vehicle, flying backwards and up'},
+ {id:'long',name:'Long-lens track',d:120,h:25,frac:.4,desc:'Stand-off parallel track on a long lens'}];
+const KIN={car:{acc:6.5,dec:8},suv:{acc:4,dec:7},boat:{acc:2.2,dec:3}};
+const MAXWIND={inspire3:12,altax:11,altaxr:11,x8:10,cine:10};
+const TODS={day:12*3600,golden:17*3600+40*60,night:21*3600+15*60};
+
+let S={env:'desert',subj:'sports',speed:80,time:'golden',wind:4,rig:'inspire3',lens:1,iso:800,iris:3,nd:5,frame:'169',grid:true,gsm:1,pilot:'human',camera:'op',shot:0,side:1,pd:18,ph:6,runs:true,rl:450,voice:false};
+let takes=[];
+try{const s=JSON.parse(ls.get('dsim2-set')||'null');if(s)S={...S,...s}}catch(e){}
+const H0=window.claude?.hot?.data;if(H0&&H0.S){S={...S,...H0.S};takes=H0.takes||[]}
+if(!(S.shot>=0&&S.shot<8))S.shot=0;
+try{window.claude?.hot?.snapshot?.(()=>({S,takes}))}catch(e){}
+const save=()=>ls.set('dsim2-set',JSON.stringify(S));
+const rig=()=>RIGS.find(d=>d.id===S.rig)||RIGS[0];
+if(!RIGS.some(r=>r.id===S.rig))S.rig='inspire3';
+
+/* ---- setup panel ---- */
+function chips(el,items,key,cls,onPick,dis){
+ el.innerHTML=items.map(it=>`<button class="${cls}${String(S[key])===String(it.id)?' sel':''}" data-id="${it.id}"${dis&&dis(it)?' disabled':''}>${it.tag?`<b>${it.name}</b><small>${it.tag}</small>`:it.name}</button>`).join('');
+ el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.id;S[key]=typeof S[key]==='number'?+v:typeof S[key]==='boolean'?v==='true':v;save();renderer&&onPick&&onPick();renderSetup()});
+}
+function renderSetup(){
+ const D_=rig();
+ chips($('oEnv'),ENVS,'env','card',()=>{if(S.subj==='boat'&&S.env!=='coast')S.subj='sports';rebuild();autoExpose(false)});
+ chips($('oSubj'),SUBJ,'subj','chip',()=>buildVehicles(),it=>it.env&&it.env!==S.env);
+ chips($('oTime'),TIMES,'time','chip',()=>{rebuild();autoExpose(false)});
+ chips($('oDrone'),RIGS.map(d=>({id:d.id,name:d.name,tag:`${d.cam}. ${d.tag}. ${Math.round(d.vmax*3.6)} km/h, ~${d.flight} min.`})),'rig','card',()=>{const d=rig();S.lens=Math.min(1,d.lens.length-1);if(d.fpv&&S.camera!=='solo')S.camera='solo';if(!d.iso.includes(S.iso))S.iso=d.iso[0]===400?800:d.iso[0];buildDrone();resetDrone();shotDefaults();autoExpose(false);planCheck()});
+ const c=rig();
+ if(c.zoom){$('oLens').innerHTML=`<button class="chip sel" disabled>Zoom ${c.lens[0]}–${c.lens[1]} mm</button>`}
+ else chips($('oLens'),c.lens.map((f,i)=>({id:i,name:(c.lp||'')+f+' mm'})),'lens','chip',()=>{G.f=c.lens[S.lens]},it=>P.flying&&it.id!==S.lens);
+ $('lensNote').textContent=`${c.cam}. ${c.res}. ${c.zoom?'Zoom from the camera seat with U / O or the phone slider.':'Prime lenses: pick one before take-off; you have to land to swap.'}`;
+ chips($('oIso'),c.iso.map(v=>({id:v,name:String(v)})),'iso','chip');
+ chips($('oIris'),IRIS.map((v,i)=>({id:i,name:'T'+v})),'iris','chip');
+ chips($('oNd'),[0,2,3,4,5,6,7,8,9].map(v=>({id:v,name:v?v+' stops':'Clear'})),'nd','chip');
+ $('expNote').innerHTML=`Shutter 180° (1/50). ${c.ndFlight?'This camera has internal ND you can change in flight.':'ND is a filter on the lens: set it on the ground.'} <button id="bAutoExp" class="chip" style="margin-left:6px">Set exposure for me</button>`;
+ $('bAutoExp').onclick=()=>{autoExpose(false);renderSetup()};
+ chips($('oFrame'),[{id:'169',name:'16:9'},{id:'239',name:'2.39:1 scope'},{id:'916',name:'9:16 vertical'},{id:'off',name:'No frame lines'}],'frame','chip');
+ chips($('oGsm'),[{id:0,name:'Gimbal tight'},{id:1,name:'Gimbal smooth'},{id:2,name:'Gimbal very smooth'}],'gsm','chip');
+ chips($('oPilot'),[{id:'human',name:'You or a phone'},{id:'ai',name:'AI pilot'}],'pilot','chip',()=>{ai.t=0;ai.wait=0});
+ chips($('oCamOp'),[{id:'op',name:'Camera operator'},{id:'ai',name:'AI camera operator'},{id:'solo',name:'Pilot runs camera'}],'camera','chip',()=>{G.panW=G.yaw;G.panRel=wrapA(G.yaw-P.yaw)},it=>c.fpv&&it.id!=='solo');
+ $('crewNote').textContent=c.fpv?'The cinelifter is a one-person job: the camera is fixed to the frame, so the pilot frames every shot.'
+  :`${S.pilot==='ai'?'The AI flies the selected shot and picks its own flight mode. ':''}${S.camera==='op'?'Free mode: the gimbal holds its heading while the aircraft turns.':S.camera==='ai'?'The AI operator frames with lead room, rides the zoom and keeps exposure in range.':'Follow mode: the camera turns with the aircraft. Tilt with the dial or I / K.'}`;
+ chips($('oShot'),SHOTS.map((x,i)=>({id:i,name:x.name})),'shot','chip',()=>{shotDefaults();planCheck();ai.t=0});
+ chips($('oSide'),[{id:1,name:'Right of vehicle'},{id:-1,name:'Left of vehicle'}],'side','chip',()=>planCheck());
+ chips($('oRuns'),[{id:true,name:'Runs between marks A→B'},{id:false,name:'Continuous loop'}],'runs','chip',()=>{buildVehicles();goRun('idle')});
+ chips($('oVoice'),[{id:false,name:'Radio calls on screen'},{id:true,name:'Calls on screen + spoken'}],'voice','chip');
+ $('pd').value=S.pd;$('pdV').textContent=S.pd+' m';$('ph').value=S.ph;$('phV').textContent=S.ph+' m';$('rl').value=S.rl;$('rlV').textContent=S.rl+' m';
+ renderPlan();
+ $('spd').value=S.speed;$('spdV').textContent=S.speed+' km/h';$('wind').value=S.wind;$('windV').textContent=S.wind+' m/s';
+ $('takes').innerHTML=takes.length?takes.map((t,i)=>`<li${t.circ?' class="circ"':''}><b>T${t.n}</b> ${esc(t.clip)} · ${esc(t.shot)} · TC ${esc(t.tcIn)} · ${t.dur}s · ${esc(t.lens)} T${t.T} ISO ${t.iso} ${t.nd?'ND'+t.nd:''} · <b>${t.score}</b> · ${esc(t.notes)}<button data-ci="${i}">${t.circ?'Circled':'Circle'}</button></li>`).join(''):'<li>No takes yet.</li>';
+ $('takes').querySelectorAll('[data-ci]').forEach(b=>b.onclick=()=>{const t=takes[+b.dataset.ci];t.circ=!t.circ;renderSetup()});
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('spd').oninput=e=>{S.speed=+e.target.value;$('spdV').textContent=S.speed+' km/h';save();renderPlan()};
+$('wind').oninput=e=>{S.wind=+e.target.value;$('windV').textContent=S.wind+' m/s';save();renderPlan()};
+$('pd').oninput=e=>{S.pd=+e.target.value;$('pdV').textContent=S.pd+' m';save();renderPlan()};
+$('ph').oninput=e=>{S.ph=+e.target.value;$('phV').textContent=S.ph+' m';save();renderPlan()};
+$('rl').oninput=e=>{S.rl=+e.target.value;$('rlV').textContent=S.rl+' m';save();renderPlan();if(VEH[0]&&RUN.st!=='action'&&S.runs)VEH[0].s=RUNP.sA};
+$('cpRush').onclick=()=>{const h=['Take','Clip','Shot','TC in','TC out','Duration s','Lens','T-stop','ISO','ND stops','Score','Circled','Notes'],q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+ copy([h.join(',')].concat(takes.slice().reverse().map(t=>[t.n,t.clip,t.shot,t.tcIn,t.tcOut,t.dur,t.lens,t.T,t.iso,t.nd,t.score,t.circ?'Y':'',t.notes].map(q).join(','))).join('\n'))};
+const setupOpen=()=>$('setup').classList.contains('open');
+const toggleSetup=o=>{$('setup').classList.toggle('open',o??!setupOpen());if(setupOpen())renderSetup()};
+$('fly').onclick=()=>toggleSetup(false);$('bSetup').onclick=()=>toggleSetup(true);
+$('bView').onclick=()=>cmd('view');$('bBrief').onclick=()=>nextBrief();
+
+/* ---- session code, QR and link ---- */
+const AL='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+let code=ls.get('dsim-code')||'';if(!/^[A-Z0-9]{4}$/.test(code))code=newCode();
+function newCode(){let c='';for(let i=0;i<4;i++)c+=AL[Math.floor(Math.random()*AL.length)];ls.set('dsim-code',c);return c}
+const ctlUrl=r=>BASE_URL+'#ctl-'+code+'-'+r;
+let NET=null,qrOK=false;const phone={pilot:null,camera:null};const seen=new Set();const streams={pilot:null,camera:null};
+$('qrNote').textContent=IN_CLAUDE?'Scan with the phone camera. If the phone opens Claude without the controls, open the simulator page on the phone and pick Pilot or Camera there; it finds this screen by itself.'
+ :'Scan with the phone camera. The phone gets the sticks plus a live video feed: FPV for the pilot, the camera picture for the operator.';
+function drawQR(){
+ if(location.protocol==='file:'){$('qrNote').textContent='This file is open from your computer, so phones cannot reach it. Put it on a web host (GitHub Pages, Netlify Drop) and open that link here; the QR codes will then work.'}
+ $('code').textContent=code;$('urlP').textContent=ctlUrl('pilot');$('urlC').textContent=ctlUrl('camera');
+ if(IN_CLAUDE&&ARTIFACT_URL.startsWith('__')){$('netNote').textContent='Phone links appear once the page is live.';return}
+ if(!qrOK)return;
+ if(location.protocol==='file:'){for(const id of['qrP','qrC'])$(id).textContent='No QR here: this copy is a file on your computer, which a phone cannot open. Open it from a web address instead.';return}
+ for(const[id,r]of[['qrP','pilot'],['qrC','camera']]){const el=$(id);el.innerHTML='';try{new QRCode(el,{text:ctlUrl(r),width:360,height:360,colorDark:'#000',colorLight:'#fff',correctLevel:QRCode.CorrectLevel.M})}catch(e){el.textContent='QR unavailable'}}
+}
+$('newCode').onclick=()=>{code=newCode();drawQR();connectNet()};
+const copy=t=>{try{navigator.clipboard.writeText(t).then(()=>toast('Link copied'),()=>toast('Copy blocked, select the link instead'))}catch(e){toast('Copy blocked, select the link instead')}};
+$('cpP').onclick=()=>copy(ctlUrl('pilot'));$('cpC').onclick=()=>copy(ctlUrl('camera'));
+async function connectNet(){
+ if(NET&&NET.close)NET.close();NET=null;
+ $('netNote').textContent='Starting the phone link…';
+ const n=await netHost(code);
+ if(!n){$('netNote').textContent=IN_CLAUDE?'Live phone link is off in this view. Keyboard and gamepad still work.':'Could not load the phone link service. Keyboard and gamepad still work.';return}
+ if(n.taken){code=newCode();drawQR();return connectNet()}
+ NET=n;
+ n.on('pi',d=>{if(d&&typeof d==='object')phone.pilot={d:{lx:num(d.lx),ly:num(d.ly),rx:num(d.rx),ry:num(d.ry),tl:num(d.tl)},at:performance.now()}});
+ n.on('ca',d=>{if(d&&typeof d==='object'){const was=phone.camera&&performance.now()-phone.camera.at<1500;phone.camera={d:{px:num(d.px),py:num(d.py),z:num(d.z)},at:performance.now()};if(!was&&S.camera==='solo'&&!rig().fpv){S.camera='op';G.panW=G.yaw;toast('Camera operator linked')}}});
+ n.on('cmd',d=>{if(!d||typeof d!=='object'||typeof d.c!=='string')return;const id=String(d.id||'');if(id&&seen.has(id))return;seen.add(id);if(seen.size>300)seen.clear();cmd(d.c.slice(0,12),d.v,true)});
+ if(n.kind==='peer'){n.onHello=(c,role)=>{if(role!=='pilot'&&role!=='camera')return;try{n.peer.call(c.peer,streamFor(role))}catch(e){}};
+  $('netNote').textContent=n.err?'Link service problem ('+n.err+'). Try New code.':'Phone link ready. Phones and this screen both need internet.'}
+ else $('netNote').textContent='Live link ready. Phones open this page in Claude, signed in with an account that can see it.';
+}
+function streamFor(role){if(!streams[role]){const c=document.createElement('canvas');c.width=640;c.height=360;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,640,360);streams[role]={c,g,s:c.captureStream(24),on:true}}streams[role].on=true;return streams[role].s}
+setInterval(()=>{if(NET&&NET.kind==='room'&&NET.base)try{NET.base.emit('hello',{code})}catch(e){}},2000);
+
+/* ---- boot ---- */
+let THREE;
+(async()=>{
+ connectNet();
+ try{await load(LIBS.three)}catch(e){$('loading').textContent='Could not load the 3D engine. Check your connection and reload.';return}
+ load(LIBS.qr).then(()=>{qrOK=true;drawQR()},()=>{$('netNote').textContent+=' QR codes did not load; use the links below.';drawQR()});
+ $('loading').textContent='Loading sky, water and lens effects…';for(const f of EXTRAS){try{await load(EXB+f)}catch(e){}}
+ drawQR();THREE=window.THREE;init();
+})();
+
+let renderer,scene,camOp,camFPV,camChase,sun,hemi,sky,skyMat,world,droneObj,D,VEH=[],PATH,BOAT,HG,EDGE=0,BOXES=[],LANDMARK,wake;
+let tmpV,fwd,rgt,vd,pv,sCam,Wv;
+const SIZE=1600,SEG=256,STEP=SIZE/SEG;
+const P={pos:null,vel:null,aAct:null,wEst:null,yaw:0,yr:0,pa:0,ra:0,flying:false,armed:false,auto:null,mode:1,bat:1,crash:0,home:null,homeYaw:0,alt:0};
+const G={tilt:-10*D2R,tiltT:-10*D2R,panW:0,panRel:0,yaw:0,f:24,spd:1};
+const ai={t:0,wait:0,expT:0};
+let view=0,rec=false,recT=0,sc={},brief=0,wind={dir:0,g:0},clock=0,sceneEV=14,expErr=0;
+
+function init(){
+ renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.physicallyCorrectLights=false;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+ renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+ scene=new THREE.Scene();
+ camOp=new THREE.PerspectiveCamera(40,16/9,.1,3200);camFPV=new THREE.PerspectiveCamera(80,16/9,.1,3200);
+ camChase=new THREE.PerspectiveCamera(60,16/9,.1,3200);camChase.layers.enable(1);
+ hemi=new THREE.HemisphereLight(0xffffff,0x444444,.6);scene.add(hemi);
+ sun=new THREE.DirectionalLight(0xffffff,1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+ const sc_=sun.shadow.camera;sc_.left=-140;sc_.right=140;sc_.top=140;sc_.bottom=-140;sc_.near=1;sc_.far=900;sun.shadow.bias=-.0006;
+ scene.add(sun,sun.target);
+ skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{top:{value:new THREE.Color()},bot:{value:new THREE.Color()},sd:{value:new THREE.Vector3(0,1,0)},sc:{value:new THREE.Color()}},
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 top,bot,sc,sd;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.7+.08,0.,1.);vec3 c=mix(bot,top,pow(h,.65));float s=max(dot(d,normalize(sd)),0.);c+=sc*(pow(s,900.)*3.+pow(s,10.)*.3);gl_FragColor=vec4(c,1.);}'});
+ sky=new THREE.Mesh(new THREE.SphereGeometry(2800,32,16),skyMat);sky.frustumCulled=false;scene.add(sky);
+ scene.fog=new THREE.FogExp2(0xffffff,.001);
+ world=new THREE.Group();scene.add(world);
+ setupSky();setupPost();makeDust();tmpV2=new THREE.Vector3();
+ tmpV=new THREE.Vector3();fwd=new THREE.Vector3(0,0,-1);rgt=new THREE.Vector3(1,0,0);vd=new THREE.Vector3();pv=new THREE.Vector3();Wv=new THREE.Vector3();
+ sCam=new THREE.PerspectiveCamera(40,16/9,.1,3200);subj.p=new THREE.Vector3();subj.h=new THREE.Vector3(0,0,1);subj.vel=new THREE.Vector3();
+ P.pos=new THREE.Vector3();P.vel=new THREE.Vector3();P.home=new THREE.Vector3();P.aAct=new THREE.Vector3();P.wEst=new THREE.Vector3();
+ addEventListener('resize',resize);resize();
+ buildDrone();rebuild();autoExpose(false);renderSetup();nextBrief(true);
+ $('loading').remove();
+ requestAnimationFrame(loop);
+}
+function resize(){renderer.setSize(innerWidth,innerHeight,false);if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight)}}
+
+/* ---- noise ---- */
+function hash(x,z){const h=Math.sin(x*127.1+z*311.7)*43758.5453;return h-Math.floor(h)}
+function vn(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf);
+ return lerp(lerp(hash(xi,zi),hash(xi+1,zi),u),lerp(hash(xi,zi+1),hash(xi+1,zi+1),u),v)*2-1}
+function fbm(x,z,o=4){let s=0,a=.5,f=1;for(let i=0;i<o;i++){s+=a*vn(x*f,z*f);f*=2.03;a*=.5}return s}
+const shore=x=>30+28*Math.sin(x/160)+10*Math.sin(x/53);
+function rawH(env,x,z){
+ if(env==='desert')return 7+9*fbm(x/170,z/170)+5*Math.abs(Math.sin(x/48+z/90+fbm(x/90,z/90)*2.5))+3*fbm(x/40,z/40);
+ if(env==='coast'){const t=z-shore(x);if(t>0)return Math.max(-9,1.4-t*.07);const i=-t;return 1.4+Math.min(i,420)*.055+10*fbm(x/130,z/130)*sstep(40,220,i)}
+ if(env==='mountain'){const r=fbm(x/260,z/260,5),q=1-Math.abs(fbm(x/170+5,z/170,4));return 55+80*r+70*q*q-35}
+ return 0}
+
+/* ---- path ---- */
+function makePath(ctrl,N=520,alat=7){
+ const cu=new THREE.CatmullRomCurve3(ctrl.map(([x,z])=>new THREE.Vector3(x,0,z)),true,'centripetal');
+ const sp=cu.getSpacedPoints(N);sp.pop();
+ const p={N,len:cu.getLength(),x:new Float32Array(N),z:new Float32Array(N),y:new Float32Array(N),vl:new Float32Array(N)};
+ sp.forEach((v,i)=>{p.x[i]=v.x;p.z[i]=v.z});
+ const ds=p.len/N;
+ for(let i=0;i<N;i++){const a=(i-1+N)%N,b=(i+1)%N,h1=Math.atan2(p.z[i]-p.z[a],p.x[i]-p.x[a]),h2=Math.atan2(p.z[b]-p.z[i],p.x[b]-p.x[i]);const k=Math.abs(wrapA(h2-h1))/ds;p.vl[i]=k>1e-4?Math.sqrt(alat/k):99}
+ for(let pass=0;pass<3;pass++)for(let i=N-1;i>=0;i--){const n=(i+1)%N;p.vl[i]=Math.min(p.vl[i],Math.sqrt(p.vl[n]*p.vl[n]+2*5*ds))}
+ return p}
+function pathAt(p,s){s=((s%p.len)+p.len)%p.len;const f=s/p.len*p.N,i=Math.floor(f)%p.N,j=(i+1)%p.N,t=f-Math.floor(f);
+ return{x:lerp(p.x[i],p.x[j],t),y:lerp(p.y[i],p.y[j],t),z:lerp(p.z[i],p.z[j],t),vl:lerp(p.vl[i],p.vl[j],t)}}
+function ctrlFor(env){
+ const c=[];
+ if(env==='desert'){for(let i=0;i<12;i++){const a=i/12*Math.PI*2,r=1+.16*Math.sin(3*a+1)+.08*Math.sin(5*a);c.push([Math.cos(a)*400*r,Math.sin(a)*260*r])}}
+ else if(env==='mountain'){for(let i=0;i<16;i++){const a=i/16*Math.PI*2,r=290+85*Math.sin(4*a)+35*Math.sin(7*a+2);c.push([Math.cos(a)*r,Math.sin(a)*r*.9])}}
+ else if(env==='coast'){for(let x=-460;x<=460;x+=92)c.push([x,shore(x)-38]);c.push([540,-110],[440,-270],[0,-300],[-440,-270],[-540,-110])}
+ else{const R=160,r=26;for(const[cx,cz,a0]of[[R-r,R-r,0],[-R+r,R-r,90],[-R+r,-R+r,180],[R-r,-R+r,270]])for(let k=0;k<=6;k++){const a=(a0+k*15)*D2R;c.push([cx+Math.cos(a)*r,cz+Math.sin(a)*r])}}
+ return c}
+
+/* ---- textures ---- */
+function canvasTex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.encoding=THREE.sRGBEncoding;if(rep)t.repeat.set(rep[0],rep[1]);return t}
+const roadTex=()=>canvasTex(128,256,(g,w,h)=>{g.fillStyle='#2b2d31';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=`rgba(255,255,255,${Math.random()*.06})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}
+ g.fillStyle='#d9d9d2';g.fillRect(6,0,4,h);g.fillRect(w-10,0,4,h);g.fillStyle='#e8c440';g.fillRect(w/2-2,0,4,h*.5)});
+function winTex(night){return canvasTex(128,128,(g,w,h)=>{g.fillStyle=night?'#000':'#9aa3ab';g.fillRect(0,0,w,h);
+ for(let i=0;i<4;i++)for(let j=0;j<4;j++){if(night){if(Math.random()<.45){g.fillStyle=Math.random()<.8?'#ffd08a':'#bfe1ff';g.fillRect(i*32+5,j*32+7,22,18)}}
+  else{const gr=g.createLinearGradient(0,j*32,0,j*32+32);gr.addColorStop(0,'#4e6c88');gr.addColorStop(1,'#26384b');g.fillStyle=gr;g.fillRect(i*32+4,j*32+5,24,22)}}})}
+
+/* ---- world ---- */
+function disposeGroup(g){g.traverse(o=>{o.geometry&&o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{m.map&&m.map.dispose();m.emissiveMap&&m.emissiveMap.dispose();m.dispose()})}});g.clear()}
+function rebuild(){
+ disposeGroup(world);BOXES=[];VEH=[];wake=null;const env=S.env,night=S.time==='night';
+ PATH=makePath(ctrlFor(env));BOAT=env==='coast'?makePath([...Array(10)].map((_,i)=>{const a=i/10*Math.PI*2;return[Math.cos(a)*420,190+Math.sin(a)*80]}),520,4):null;
+ for(let i=0;i<PATH.N;i++)PATH.y[i]=rawH(env,PATH.x[i],PATH.z[i]);
+ const win=env==='desert'?40:env==='mountain'?14:env==='coast'?10:0,tmp=Float32Array.from(PATH.y);
+ for(let i=0;i<PATH.N;i++){let s=0;for(let k=-win;k<=win;k++)s+=tmp[(i+k+PATH.N)%PATH.N];PATH.y[i]=win?s/(2*win+1):0;if(env==='desert')PATH.y[i]=PATH.y[i]*.35+1.5;if(env==='coast')PATH.y[i]=Math.max(PATH.y[i],2.4)}
+ if(BOAT)BOAT.y.fill(.2);
+ const geo=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);geo.rotateX(-Math.PI/2);
+ const pos=geo.attributes.position,n=pos.count,col=new Float32Array(n*3);HG=new Float32Array(n);
+ const base={desert:6,coast:-9,mountain:30,city:0}[env];EDGE=base;
+ const cA=new THREE.Color(),cB=new THREE.Color(),cC=new THREE.Color();
+ for(let i=0;i<n;i++){const x=pos.getX(i),z=pos.getZ(i);let h=rawH(env,x,z),dr=1e9,ry=0;
+  if(env!=='city'){for(let k=0;k<PATH.N;k++){const dx=PATH.x[k]-x,dz=PATH.z[k]-z,d=dx*dx+dz*dz;if(d<dr){dr=d;ry=PATH.y[k]}}dr=Math.sqrt(dr);h=lerp(ry,h,sstep(8,env==='mountain'?26:38,dr))}
+  h=lerp(h,base,sstep(560,790,Math.max(Math.abs(x),Math.abs(z))));HG[i]=h;pos.setY(i,h);
+  const nz=fbm(x/30,z/30,2);
+  if(env==='desert'){cA.set(0xe4c48e);cB.set(0xc8955a);cA.lerp(cB,clamp(.45+nz*.6-h*.012,0,1));if(dr<12)cA.lerp(cC.set(0xb7a07c),.5)}
+  else if(env==='coast'){if(h<0)cA.set(0xb9a77a).lerp(cB.set(0x6f8f84),clamp(-h/9,0,1));else if(h<4.5)cA.set(0xcdb98a);else cA.set(0x6d8c45).lerp(cB.set(0x8a8670),clamp(.4+nz,0,1))}
+  else if(env==='mountain'){if(h>175)cA.set(0xf1f4f7);else if(h>120)cA.set(0x7c766d).lerp(cB.set(0x9b968c),clamp(.5+nz,0,1));else cA.set(0x47652f).lerp(cB.set(0x5f6f3a),clamp(.5+nz,0,1))}
+  else cA.set(0x777770);
+  col[i*3]=cA.r;col[i*3+1]=cA.g;col[i*3+2]=cA.b}
+ geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.computeVertexNormals();
+ const tmat=env==='city'?new THREE.MeshStandardMaterial({map:canvasTex(256,256,(g,w,h)=>{g.fillStyle='#2a2c30';g.fillRect(0,0,w,h);g.fillStyle='#8b8b86';g.fillRect(26,26,w-52,h-52);g.fillStyle='#6b6c66';g.fillRect(36,36,w-72,h-72);g.fillStyle='#d8d8d0';for(let k=0;k<w;k+=24){g.fillRect(k,0,12,2);g.fillRect(k,h-2,12,2);g.fillRect(0,k,2,12);g.fillRect(w-2,k,2,12)}},[SIZE/80,SIZE/80])}):terrainMat(env);
+ const terr=new THREE.Mesh(geo,tmat);terr.receiveShadow=true;world.add(terr);
+ const far=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:{desert:0xd7b47e,coast:0xb9a77a,mountain:0x5a6a44,city:0x55554f}[env]}));far.position.y=base-.6;world.add(far);
+ water=null;if(env==='coast'){const w=makeWater();w.receiveShadow=true;world.add(w)}
+ if(env!=='city'){const N=PATH.N,v=new Float32Array((N+1)*6),uv=new Float32Array((N+1)*4),idx=[];let acc=0;
+  for(let i=0;i<=N;i++){const a=i%N,b=(i+1)%N,tx=PATH.x[b]-PATH.x[a],tz=PATH.z[b]-PATH.z[a],l=Math.hypot(tx,tz)||1,nx=-tz/l*5.5,nz=tx/l*5.5,y=PATH.y[a]+.22;
+   v.set([PATH.x[a]+nx,y,PATH.z[a]+nz,PATH.x[a]-nx,y,PATH.z[a]-nz],i*6);uv.set([0,acc/14,1,acc/14],i*4);acc+=l;if(i<N)idx.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2)}
+  const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(v,3));rg.setAttribute('uv',new THREE.BufferAttribute(uv,2));rg.setIndex(idx);rg.computeVertexNormals();
+  const road=new THREE.Mesh(rg,(()=>{const a=surfaceTex('asphalt');a.nrm.repeat.set(1,3);return new THREE.MeshStandardMaterial({map:roadTex(),normalMap:a.nrm,normalScale:new THREE.Vector2(.6,.6),roughness:.82,polygonOffset:true,polygonOffsetFactor:-2,side:THREE.DoubleSide})})());road.receiveShadow=true;world.add(road)}
+ const p0=pathAt(PATH,0),p1=pathAt(PATH,4),tx=p1.x-p0.x,tz=p1.z-p0.z,tl=Math.hypot(tx,tz),off=env==='city'?4:-20;
+ P.home.set(p0.x+(-tz/tl)*off,0,p0.z+(tx/tl)*off);P.home.y=groundH(P.home.x,P.home.z);
+ P.homeYaw=Math.atan2(-(p0.x-P.home.x),-(p0.z-P.home.z));
+ const pad=new THREE.Mesh(new THREE.CircleGeometry(1.7,32).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({map:canvasTex(128,128,g=>{g.fillStyle='#ff5a1f';g.beginPath();g.arc(64,64,63,0,7);g.fill();g.fillStyle='#111';g.beginPath();g.arc(64,64,52,0,7);g.fill();g.fillStyle='#fff';g.font='bold 70px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('H',64,68)}),polygonOffset:true,polygonOffsetFactor:-3}));
+ pad.position.copy(P.home).y+=.06;world.add(pad);
+ const rnd=mulberry(env.length*977);
+ const nearRoad=(x,z,lim)=>{for(let k=0;k<PATH.N;k+=2){const dx=PATH.x[k]-x,dz=PATH.z[k]-z;if(dx*dx+dz*dz<lim*lim)return true}return Math.hypot(x-P.home.x,z-P.home.z)<lim};
+ if(env==='city'){
+  const list=[];
+  for(let i=-9;i<9;i++)for(let j=-9;j<9;j++){const cx=i*80+40,cz=j*80+40,dc=Math.hypot(cx,cz);if(dc>660)continue;if(i===0&&j===0)continue;
+   for(const[ox,oz]of[[-14,-14],[14,-14],[-14,14],[14,14]]){const x=cx+ox,z=cz+oz,w=18+rnd()*7,dd=18+rnd()*7,h=12+Math.pow(rnd(),1.7)*(190*(1-sstep(80,620,dc))+30);list.push({x,z,w,d:dd,h})}}
+  buildings(list,night);tower(40,40,night);LANDMARK=new THREE.Vector3(40,170,40)}
+ else if(env==='coast'){
+  const list=[];for(let x=-380;x<=380;x+=46){if(Math.abs(x)<40)continue;const z=shore(x)-120-rnd()*60,h=20+rnd()*110;list.push({x,z,w:20+rnd()*8,d:20+rnd()*8,h})}
+  list.forEach(b=>b.y=groundH(b.x,b.z));buildings(list,night);
+  trees(220,()=>{const x=(rnd()-.5)*900;return[x,shore(x)-26-rnd()*20]},'palm',nearRoad,6);LANDMARK=new THREE.Vector3(list[4].x,list[4].y+list[4].h*.6,list[4].z)}
+ else if(env==='mountain'){trees(1800,()=>[(rnd()-.5)*1400,(rnd()-.5)*1400],'pine',nearRoad,12,h=>h<125);LANDMARK=new THREE.Vector3(0,groundH(0,0)+20,0)}
+ else{trees(160,()=>[(rnd()-.5)*1300,(rnd()-.5)*1300],'ghaf',nearRoad,16);rocks(rnd,nearRoad);LANDMARK=new THREE.Vector3(0,groundH(0,0)+6,0)}
+ wind.dir=rnd()*Math.PI*2;
+ sceneEV=ENVS.find(e=>e.id===env).ev+TIMES.find(t=>t.id===S.time).dEV+(env==='city'&&night?1.2:0);
+ applyTime();planCheck();buildVehicles();resetDrone();
+}
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function groundH(x,z){const gx=(x+SIZE/2)/STEP,gz=(z+SIZE/2)/STEP;if(gx<0||gz<0||gx>=SEG||gz>=SEG)return EDGE;
+ const ix=Math.floor(gx),iz=Math.floor(gz),fx=gx-ix,fz=gz-iz,W=SEG+1,a=HG[iz*W+ix],b=HG[iz*W+ix+1],c=HG[(iz+1)*W+ix],d=HG[(iz+1)*W+ix+1];
+ return lerp(lerp(a,b,fx),lerp(c,d,fx),fz)}
+const floorAt=(x,z)=>Math.max(groundH(x,z),S.env==='coast'?0:-99);
+function boxGeo(w,h,d){const g=new THREE.BoxGeometry(w,h,d);g.translate(0,h/2,0);const uv=g.attributes.uv;
+ for(let i=0;i<uv.count;i++){const f=Math.floor(i/4);if(f===2||f===3)uv.setXY(i,.02,.02);else uv.setXY(i,uv.getX(i)*(f<2?d:w)/24,uv.getY(i)*h/16)}return g}
+function bMat(night){return new THREE.MeshStandardMaterial({map:winTex(false),roughness:.28,metalness:.55,envMapIntensity:1.1,emissiveMap:night?winTex(true):null,emissive:night?0xffffff:0x000000,emissiveIntensity:night?1:0})}
+function buildings(list,night){
+ const B=[16,24,36,52,76,110,160,230],mat=bMat(night),c=new THREE.Color(),m=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(),p=new THREE.Vector3();
+ B.forEach(bh=>{const sel=list.filter(b=>B.reduce((best,x)=>Math.abs(x-b.h)<Math.abs(best-b.h)?x:best)===bh);if(!sel.length)return;
+  const im=new THREE.InstancedMesh(boxGeo(1,bh,1),mat,sel.length);im.castShadow=im.receiveShadow=true;
+  sel.forEach((b,i)=>{const y=b.y||0;p.set(b.x,y,b.z);s.set(b.w,1,b.d);m.compose(p,q,s);im.setMatrixAt(i,m);c.setHSL(.58+Math.random()*.08,.08+Math.random()*.1,.62+Math.random()*.28);im.setColorAt(i,c);
+   BOXES.push([b.x-b.w/2-1,b.x+b.w/2+1,b.z-b.d/2-1,b.z+b.d/2+1,y+bh+1])});
+  world.add(im)})}
+function tower(x,z,night){const mat=bMat(night);let y=0;[[44,90],[36,80],[28,70],[20,55],[13,40],[7,30]].forEach(([w,h])=>{const me=new THREE.Mesh(boxGeo(w,h,w),mat);me.position.set(x,y,z);me.castShadow=me.receiveShadow=true;world.add(me);BOXES.push([x-w/2-1,x+w/2+1,z-w/2-1,z+w/2+1,y+h+1]);y+=h});
+ const sp=new THREE.Mesh(new THREE.CylinderGeometry(.4,2.5,60,8),new THREE.MeshStandardMaterial({color:0xcfd6dc}));sp.position.set(x,y+30,z);world.add(sp);BOXES.push([x-3,x+3,z-3,z+3,y+61])}
+function trees(count,pick,kind,nearRoad,clear,ok){
+ const pts=[];for(let i=0;i<count*3&&pts.length<count;i++){const[x,z]=pick();const h=groundH(x,z);if(nearRoad(x,z,clear))continue;if(S.env==='coast'&&h<2)continue;if(ok&&!ok(h))continue;pts.push([x,h,z])}
+ const tk=new THREE.CylinderGeometry(.18,.3,1,6);tk.translate(0,.5,0);
+ const cr=kind==='pine'?new THREE.ConeGeometry(2.4,7,7).translate(0,5.5,0):kind==='palm'?new THREE.SphereGeometry(2.6,8,5).scale(1,.35,1).translate(0,8.2,0):new THREE.SphereGeometry(3.2,8,6).scale(1,.6,1).translate(0,4.2,0);
+ const th=kind==='pine'?3:kind==='palm'?8.4:3.2;
+ const mT=new THREE.InstancedMesh(tk,new THREE.MeshStandardMaterial({color:kind==='palm'?0x8a6d4b:0x5a4632}),pts.length),mC=new THREE.InstancedMesh(cr,new THREE.MeshStandardMaterial({color:kind==='pine'?0x23401f:kind==='palm'?0x3f6b2a:0x6d7a3c}),pts.length);
+ const m=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(),p=new THREE.Vector3(),e=new THREE.Euler();
+ pts.forEach(([x,y,z],i)=>{const k=.75+Math.random()*.6;e.set(0,Math.random()*6,0);q.setFromEuler(e);p.set(x,y,z);s.set(k,th*k,k);m.compose(p,q,s);mT.setMatrixAt(i,m);s.set(k,k,k);m.compose(p,q,s);mC.setMatrixAt(i,m)});
+ mT.castShadow=mC.castShadow=true;mC.receiveShadow=true;world.add(mT,mC)}
+function rocks(rnd,nearRoad){const n=260,im=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xa4825a}),n),m=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(),p=new THREE.Vector3(),e=new THREE.Euler();let c=0;
+ for(let i=0;i<n*3&&c<n;i++){const x=(rnd()-.5)*1400,z=(rnd()-.5)*1400;if(nearRoad(x,z,10))continue;const k=.5+rnd()*2.5;e.set(rnd(),rnd()*6,rnd());q.setFromEuler(e);p.set(x,groundH(x,z),z);s.set(k,k*.6,k);m.compose(p,q,s);im.setMatrixAt(c++,m)}
+ im.count=c;im.castShadow=true;world.add(im)}
+
+/* ---- high-end graphics: physical sky, image-based light, surfaces, water, dust, stars, post ---- */
+let sky2=null,pmrem=null,envRT=null,composer=null,rp=null,bloom=null,lookPass=null,water=null,DUST=null,stars=null,tmpV2=null;
+function tileNoise(N,waves,seed){const r=mulberry(seed),W=[];for(const[fx,fy,a]of waves)W.push([fx,fy,a,r()*6.283]);for(let i=0;i<10;i++)W.push([Math.round(r()*16-8),Math.round(r()*16-8),.08,r()*6.283]);
+ const h=new Float32Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++){let v=0;for(const[fx,fy,a,p]of W)v+=a*Math.sin(6.2832*(fx*x+fy*y)/N+p);h[y*N+x]=v+(r()-.5)*.14}return h}
+function surfaceTex(kind){
+ const N=256,waves=kind==='sand'?[[1,9,1],[2,11,.6],[-1,14,.35],[0,5,.4]]:kind==='asphalt'?[[3,2,.15],[1,5,.15]]:kind==='water'?[[3,1,1],[1,4,.8],[-2,3,.6],[5,-2,.4],[4,6,.3],[-6,5,.2]]:[[2,3,.5],[3,-1,.4],[5,4,.3],[-4,6,.25]];
+ const h=tileNoise(N,waves,kind.length*31+7);let lo=1e9,hi=-1e9;for(const v of h){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+ const mk=f=>{const c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),im=g.createImageData(N,N);for(let i=0;i<N*N;i++)im.data.set(f(i),i*4);g.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t};
+ const k=kind==='water'?2.5:kind==='sand'?3:kind==='asphalt'?1.4:2;
+ const nrm=mk(i=>{const x=i%N,y=(i/N)|0,l=h[y*N+(x+N-1)%N],r=h[y*N+(x+1)%N],u=h[((y+N-1)%N)*N+x],d=h[((y+1)%N)*N+x];const nx=(l-r)*k,ny=(u-d)*k,m=Math.hypot(nx,ny,1);return[(nx/m*.5+.5)*255,(ny/m*.5+.5)*255,(1/m*.5+.5)*255,255]});
+ const col=mk(i=>{const v=(h[i]-lo)/(hi-lo),g_=Math.round(255*(kind==='asphalt'?.78+.22*v:.83+.17*v));return[g_,g_,g_,255]});col.encoding=THREE.sRGBEncoding;
+ return{col,nrm}}
+function terrainMat(env){const kind=env==='desert'||env==='coast'?'sand':'ground',s=surfaceTex(kind),rep=SIZE/(kind==='sand'?7:10);s.col.repeat.set(rep,rep);s.nrm.repeat.set(rep,rep);
+ return new THREE.MeshStandardMaterial({vertexColors:true,map:s.col,normalMap:s.nrm,normalScale:new THREE.Vector2(.85,.85),roughness:.97,metalness:0,envMapIntensity:.55})}
+function setupSky(){
+ if(THREE.Sky){sky2=new THREE.Sky();sky2.scale.setScalar(3000);sky2.frustumCulled=false;const m=sky2.material;m.uniforms.skyGain={value:.35};
+  m.fragmentShader='uniform float skyGain;\n'+m.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );','gl_FragColor = vec4( retColor*skyGain, 1.0 );');scene.add(sky2)}
+ pmrem=new THREE.PMREMGenerator(renderer);
+ const n=2200,p=new Float32Array(n*3);for(let i=0;i<n;i++){const u=Math.random(),a=Math.random()*6.283,r=Math.sqrt(1-u*u);p.set([r*Math.cos(a)*2500,u*2500,r*Math.sin(a)*2500],i*3)}
+ const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(p,3));
+ stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0xd6defc,size:1.4,sizeAttenuation:false,fog:false,transparent:true,opacity:.8,depthWrite:false}));stars.frustumCulled=false;scene.add(stars)}
+const SKYP={day:{tb:2.4,ry:1.1,mc:.004,mg:.8,gain:.2},golden:{tb:4.5,ry:2.2,mc:.005,mg:.86,gain:.3}};
+function updateEnv(){
+ const night=S.time==='night',sd=skyMat.uniforms.sd.value;
+ if(sky2){sky2.visible=!night;sky.visible=night||!sky2;if(!night){const q=SKYP[S.time]||SKYP.day,u=sky2.material.uniforms;u.turbidity.value=q.tb;u.rayleigh.value=q.ry;u.mieCoefficient.value=q.mc;u.mieDirectionalG.value=q.mg;u.sunPosition.value.copy(sd);u.skyGain.value=q.gain}}
+ if(stars)stars.visible=night;
+ if(water)water.material.uniforms.sunDirection.value.copy(sd);
+ if(!pmrem)return;
+ const es=new THREE.Scene();
+ if(sky2&&!night){const s2=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),sky2.material);s2.scale.setScalar(1000);es.add(s2)}else{const t=TOD[S.time];es.add(new THREE.Mesh(new THREE.SphereGeometry(1000,32,16),new THREE.MeshBasicMaterial({color:new THREE.Color(t.bot).lerp(new THREE.Color(t.top),.4),side:THREE.BackSide})))}
+ const fl=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:{desert:0x8a6d48,coast:0x5c6a5a,mountain:0x3d4630,city:0x45464a}[S.env]||0x555555}));fl.position.y=-20;es.add(fl);
+ if(envRT)envRT.dispose();envRT=pmrem.fromScene(es,0,.1,5000);scene.environment=envRT.texture}
+function makeWater(){
+ const s=surfaceTex('water');
+ if(THREE.Water){const w=new THREE.Water(new THREE.PlaneGeometry(9000,9000),{textureWidth:512,textureHeight:512,waterNormals:s.nrm,sunDirection:skyMat.uniforms.sd.value.clone(),sunColor:0xfff2d8,waterColor:0x0a3a49,distortionScale:2.4,fog:true});
+  w.rotation.x=-Math.PI/2;w.material.uniforms.size.value=4;water=w;return w}
+ const w=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x0e4a5c,roughness:.08,metalness:.3,normalMap:s.nrm,transparent:true,opacity:.9}));s.nrm.repeat.set(600,600);return w}
+const DP={n:700,i:0};
+function makeDust(){const n=DP.n,g=new THREE.BufferGeometry();DP.pos=new Float32Array(n*3);DP.vel=new Float32Array(n*3);DP.age=new Float32Array(n).fill(99);DP.life=new Float32Array(n).fill(1);
+ g.setAttribute('position',new THREE.BufferAttribute(DP.pos,3));g.setAttribute('a',new THREE.BufferAttribute(new Float32Array(n),1));g.setAttribute('s',new THREE.BufferAttribute(new Float32Array(n),1));
+ const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.45,'rgba(255,255,255,.5)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
+ const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{map:{value:new THREE.CanvasTexture(c)},col:{value:new THREE.Color(0xd8b98c)},vh:{value:400}},
+  vertexShader:'attribute float a,s;varying float va;uniform float vh;void main(){va=a;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=min(s*projectionMatrix[1][1]*vh/max(-mv.z,.1),600.);gl_Position=projectionMatrix*mv;}',
+  fragmentShader:'uniform sampler2D map;uniform vec3 col;varying float va;void main(){float t=texture2D(map,gl_PointCoord).a;gl_FragColor=vec4(col,t*va);}'});
+ DUST=new THREE.Points(g,m);DUST.frustumCulled=false;scene.add(DUST)}
+function updateDust(dt){if(!DUST)return;const env=S.env,boat=S.subj==='boat',on=env==='desert'||env==='mountain'||boat;
+ DUST.material.uniforms.col.value.setHex(boat?0xf2f6f8:env==='mountain'?0xb3a184:0xdcbd90);
+ if(on)VEH.forEach(v=>{const rate=Math.max(0,v.v-3)*(boat?3.2:1.7)*(v.kind==='suv'?1.5:1);v.dacc=(v.dacc||0)+rate*dt;
+  while(v.dacc>1){v.dacc--;const i=DP.i=(DP.i+1)%DP.n,g=v.g,f=tmpV2.set(0,0,1).applyQuaternion(g.quaternion),side=(Math.random()-.5)*(boat?2.4:1.9),back=boat?3.6:2;
+   DP.pos[i*3]=g.position.x-f.x*back+f.z*side;DP.pos[i*3+1]=g.position.y+(boat?.3:.15);DP.pos[i*3+2]=g.position.z-f.z*back-f.x*side;
+   DP.vel[i*3]=-f.x*v.v*.12+(Math.random()-.5)*1.6+Wv.x*.35;DP.vel[i*3+1]=Math.random()*(boat?3.2:1.1)+.3;DP.vel[i*3+2]=-f.z*v.v*.12+(Math.random()-.5)*1.6+Wv.z*.35;DP.age[i]=0;DP.life[i]=boat?1.2+Math.random():2.5+Math.random()*3}});
+ const a=DUST.geometry.attributes.a.array,s=DUST.geometry.attributes.s.array;
+ for(let i=0;i<DP.n;i++){if(DP.age[i]>=DP.life[i]){a[i]=0;continue}DP.age[i]+=dt;const k=DP.age[i]/DP.life[i];
+  DP.pos[i*3]+=DP.vel[i*3]*dt;DP.pos[i*3+1]+=DP.vel[i*3+1]*dt;DP.pos[i*3+2]+=DP.vel[i*3+2]*dt;DP.vel[i*3]*=.985;DP.vel[i*3+2]*=.985;DP.vel[i*3+1]=boat?DP.vel[i*3+1]-7*dt:DP.vel[i*3+1]*.985;
+  a[i]=(1-k)*(boat?.55:.3)*Math.min(1,DP.age[i]*4);s[i]=(boat?.7:1.3)+k*(boat?1.8:8)}
+ for(const n of['position','a','s'])DUST.geometry.attributes[n].needsUpdate=true}
+function setupPost(){if(!THREE.EffectComposer||!THREE.UnrealBloomPass||!THREE.ShaderPass||!THREE.RenderPass)return;
+ const rt=new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType});
+ composer=new THREE.EffectComposer(renderer,rt);rp=new THREE.RenderPass(scene,camOp);composer.addPass(rp);
+ bloom=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.28,.55,.88);composer.addPass(bloom);
+ lookPass=new THREE.ShaderPass({uniforms:{tDiffuse:{value:null},grain:{value:.02},vig:{value:.3},ca:{value:.0012},time:{value:0}},
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform sampler2D tDiffuse;uniform float grain,vig,ca,time;varying vec2 vUv;float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+time*37.13)*43758.5453);}'+
+   'vec3 srgb(vec3 c){c=clamp(c,0.,1.);return mix(pow(c,vec3(1./2.4))*1.055-.055,c*12.92,vec3(lessThanEqual(c,vec3(.0031308))));}'+
+   'void main(){vec2 d=vUv-.5;float r2=dot(d,d);vec3 c=vec3(texture2D(tDiffuse,vUv+d*ca).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-d*ca).b);c=srgb(c);c*=1.-vig*smoothstep(.04,.5,r2);c+=(rnd(vUv*1000.)-.5)*grain*(1.-c*.5);gl_FragColor=vec4(c,1.);}'});
+ composer.addPass(lookPass)}
+
+/* ---- time of day ---- */
+const TOD={day:{sd:[.35,1,.45],sunC:0xfff3df,sunI:1.25,hs:0xbfe3ff,hg:0x8a7a60,hi:.7,top:0x2c78d0,bot:0xbfe0f5,fog:0xc8dff0,fd:.00085,scc:0xfff2cc},
+ golden:{sd:[-1,.16,-.45],sunC:0xffb26e,sunI:1.5,hs:0xffcaa0,hg:0x5a4030,hi:.55,top:0x34568c,bot:0xffb47a,fog:0xe9b593,fd:.001,scc:0xffc58a},
+ night:{sd:[.4,.55,.2],sunC:0x9db4ff,sunI:.32,hs:0x4a5f8f,hg:0x1a1a24,hi:.6,top:0x020611,bot:0x13203d,fog:0x0b1428,fd:.0013,scc:0x334466}};
+function applyTime(){const t=TOD[S.time];sun.color.set(t.sunC);sun.intensity=t.sunI;hemi.color.set(t.hs);hemi.groundColor.set(t.hg);hemi.intensity=t.hi;
+ hemi.intensity=t.hi*(sky2&&S.time!=='night'?.3:1);
+ skyMat.uniforms.top.value.set(t.top);skyMat.uniforms.bot.value.set(t.bot);skyMat.uniforms.sd.value.set(...t.sd).normalize();skyMat.uniforms.sc.value.set(t.scc);scene.fog.color.set(t.fog);scene.fog.density=t.fd;updateEnv()}
+
+/* ---- exposure ---- */
+const camEV=(iso,iris,nd)=>Math.log2(IRIS[iris]*IRIS[iris]*50)-Math.log2(iso/100)+nd;
+function autoExpose(inFlight){
+ const r=rig();let best=null;
+ const nds=inFlight&&!r.ndFlight?[S.nd]:[0,2,3,4,5,6,7,8,9];
+ const isos=inFlight?r.iso:r.iso;
+ for(const iso of isos)for(let ir=0;ir<IRIS.length;ir++)for(const nd of nds){
+  const e=Math.abs(sceneEV-camEV(iso,ir,nd)),cost=Math.max(0,e-.3)*8+e*.5+Math.abs(Math.log2(iso/800))*.6+Math.abs(ir-3)*.35;
+  if(!best||cost<best.c)best={c:cost,iso,ir,nd}}
+ S.iso=best.iso;S.iris=best.ir;S.nd=best.nd;save()}
+
+/* ---- vehicles ---- */
+function carModel(color,kind){
+ const g=new THREE.Group(),body=new THREE.Group(),suv=kind==='suv',L=suv?4.8:4.55,W=suv?1.98:1.92,l=L/2;
+ const paint=new THREE.MeshPhysicalMaterial({color,metalness:.55,roughness:.28,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.25});
+ const glass=new THREE.MeshPhysicalMaterial({color:0x091017,metalness:.2,roughness:.03,clearcoat:1,envMapIntensity:1.6});
+ const trim=new THREE.MeshStandardMaterial({color:0x0c0d0f,roughness:.55}),tire=new THREE.MeshStandardMaterial({color:0x121212,roughness:.93}),rim=new THREE.MeshStandardMaterial({color:0xbfc3c8,metalness:.95,roughness:.2});
+ const ext=(pts,depth,bev)=>{const sh=new THREE.Shape();sh.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++){const p=pts[i];p.length===4?sh.quadraticCurveTo(p[0],p[1],p[2],p[3]):sh.lineTo(p[0],p[1])}
+  const geo=new THREE.ExtrudeGeometry(sh,{depth:depth-bev*2,bevelEnabled:true,bevelThickness:bev,bevelSize:bev,bevelSegments:4,curveSegments:16});geo.translate(0,0,-(depth-bev*2)/2);geo.rotateY(-Math.PI/2);return geo};
+ const lower=suv?[[-l,.4],[-l,1.02],[-l+.04,1.12,-l+.3,1.13],[l-.55,1.1],[l-.02,1.06,l,.76],[l,.4]]
+  :[[-l,.3],[-l,.66],[-l+.12,.8,-l+.7,.82],[-.5,.86],[.95,.86],[l-.32,.74],[l+.02,.7,l,.5],[l,.3]];
+ const cab=suv?[[-l+.22,1.1],[-l+.3,1.74],[.95,1.75],[1.28,1.72,1.62,1.12]]:[[-1.38,.84],[-.95,1.16,-.32,1.19],[.22,1.18],[.58,1.15,1.02,.86]];
+ const lo=new THREE.Mesh(ext(lower,W*.94,.06),paint),gl=new THREE.Mesh(ext(cab,W*(suv?.88:.8),.05),glass);body.add(lo,gl);
+ const roof=new THREE.Mesh(ext(suv?[[-l+.32,1.7],[.92,1.7],[.92,1.79],[-l+.32,1.79]]:[[-.9,1.14],[.2,1.15],[.2,1.2],[-.9,1.19]],W*(suv?.84:.74),.03),paint);body.add(roof);
+ const sk=new THREE.Mesh(new THREE.BoxGeometry(W*.9,.12,L*.86),trim);sk.position.y=suv?.42:.3;body.add(sk);
+ const hl=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xfff2dc,emissiveIntensity:2.6}),tl=new THREE.MeshStandardMaterial({color:0x330000,emissive:0xff1a10,emissiveIntensity:1.2});
+ const yl=suv?.98:.66;for(const x of[-1,1]){const h=new THREE.Mesh(new THREE.BoxGeometry(.42,.1,.06),hl);h.position.set(x*W*.32,yl,l+.03);const t=new THREE.Mesh(new THREE.BoxGeometry(.46,.09,.06),tl);t.position.set(x*W*.32,yl+.04,-l-.03);body.add(h,t)}
+ g.add(body);g.userData.body=body;g.userData.tl=tl;g.userData.wheels=[];
+ const r=suv?.43:.35,tg=new THREE.CylinderGeometry(r,r,.27,28).rotateZ(Math.PI/2),rg=new THREE.CylinderGeometry(r*.66,r*.66,.28,20).rotateZ(Math.PI/2);
+ for(const[x,z]of[[1,1],[-1,1],[1,-1],[-1,-1]]){const w=new THREE.Group();w.add(new THREE.Mesh(tg,tire),new THREE.Mesh(rg,rim));for(let k=0;k<5;k++){const sp=new THREE.Mesh(new THREE.BoxGeometry(.29,.06,r*1.2),rim);sp.rotation.x=k*Math.PI/5;w.add(sp)}
+  w.position.set(x*(W/2-.1),r,z*L*.31);g.add(w);g.userData.wheels.push(w)}
+ if(S.time==='night'){const sl=new THREE.SpotLight(0xfff1d6,2.6,95,.5,.55,1.4);sl.position.set(0,1,l);const tgt=new THREE.Object3D();tgt.position.set(0,0,30);g.add(sl,tgt);sl.target=tgt}
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return g}
+function boatModel(){const g=new THREE.Group(),w=new THREE.MeshPhysicalMaterial({color:0xf5f7f9,roughness:.25,clearcoat:1,clearcoatRoughness:.05}),b=new THREE.MeshPhysicalMaterial({color:0x13294b,roughness:.3,clearcoat:1});
+ const sh=new THREE.Shape();sh.moveTo(-1.3,-3.5);sh.lineTo(1.3,-3.5);sh.lineTo(1.3,1.6);sh.quadraticCurveTo(1.1,4.2,0,5.6);sh.quadraticCurveTo(-1.1,4.2,-1.3,1.6);sh.lineTo(-1.3,-3.5);
+ const hg=new THREE.ExtrudeGeometry(sh,{depth:1,bevelEnabled:true,bevelThickness:.12,bevelSize:.12,bevelSegments:3,curveSegments:16});hg.rotateX(Math.PI/2);hg.translate(0,1,0);
+ const hull=new THREE.Mesh(hg,w);const stripe=new THREE.Mesh(hg,b);stripe.scale.set(1.01,.28,1.002);stripe.position.y=.02;
+ const cab=new THREE.Mesh(new THREE.BoxGeometry(1.8,.6,1.8),new THREE.MeshPhysicalMaterial({color:0x0a1118,roughness:.04,clearcoat:1}));cab.position.set(0,1.3,.6);
+ g.add(hull,stripe,cab);g.traverse(o=>{if(o.isMesh)o.castShadow=true});g.userData.wheels=[];return g}
+function buildVehicles(){
+ VEH.forEach(v=>{world.remove(v.g);disposeGroup(v.g)});VEH=[];if(wake){world.remove(wake);wake.geometry.dispose();wake=null}
+ const t=S.subj==='boat'&&S.env!=='coast'?'sports':S.subj,add=(g,off,kind)=>{world.add(g);VEH.push({g,off,kind,s:RUNP.sA,v:0,lat:1.8,rs:S.runs?'hold':'go'})};
+ if(t==='sports')add(carModel(0xc8102e,'car'),0,'car');
+ else if(t==='suv')add(carModel(0x1a1c1f,'suv'),0,'suv');
+ else if(t==='chase'){add(carModel(0xc8102e,'car'),0,'car');add(carModel(0x15171a,'suv'),-22,'suv')}
+ else if(t==='convoy'){[0,-17,-34].forEach(o=>add(carModel(0x111316,'suv'),o,'suv'))}
+ else if(t==='boat'){add(boatModel(),0,'boat');const gw=new THREE.BufferGeometry();gw.setAttribute('position',new THREE.BufferAttribute(new Float32Array(80*2*3),3));const ix=[];for(let i=0;i<79;i++)ix.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);gw.setIndex(ix);
+  wake=new THREE.Mesh(gw,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide}));wake.frustumCulled=false;wake.userData.tr=[];world.add(wake)}
+ updateVehicles(0)}
+const subj={p:null,h:null,vel:null,len:4.5};
+function updateVehicles(dt){
+ const top=Math.min(S.speed,S.subj==='boat'?95:999)/3.6;
+ VEH.forEach((v,i)=>{const P_=v.kind==='boat'?BOAT:PATH;
+  if(i===0){const kin=KIN[v.kind==='boat'?'boat':v.kind==='suv'?'suv':'car'],prev=v.v;
+   if(S.runs&&v.rs!=='go'){v.v=0;if(v.rs==='hold')v.s=RUNP.sA;v.brake=true}
+   else{const here=pathAt(P_,v.s),ahead=pathAt(P_,v.s+Math.max(8,v.v*1.2)),rem=S.runs?RUNP.sB-v.s:1e9;
+    const lim=Math.min(top,here.vl,ahead.vl*1.05,Math.sqrt(Math.max(0,2*kin.dec*.8*rem)));
+    v.v=Math.max(0,v.v+clamp(lim-v.v,-kin.dec*dt,kin.acc*dt));v.s+=v.v*dt;v.brake=v.v<prev-.02;if(S.runs&&rem<1.5&&v.v<.5){v.v=0;v.rs='stopped'}}}else{v.v=VEH[0].v;v.s=VEH[0].s;v.brake=VEH[0].brake}
+  const s=v.s+v.off,a=pathAt(P_,s),b=pathAt(P_,s+3),dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;
+  let lat=1.8,y=a.y,bob=0;if(v.kind==='suv'&&S.env==='desert'){lat=Math.sin(s/22)*2.4;bob=Math.abs(Math.sin(s*1.7))*.06}
+  if(v.kind==='boat'){y=.15+Math.sin(clock*2.1+i)*.08;lat=0}
+  const nx=-dz/l,nz=dx/l;v.g.position.set(a.x+nx*lat,y+bob+(v.kind==='boat'?0:.22),a.z+nz*lat);
+  tmpV.set(b.x+nx*lat,(v.kind==='boat'?y:b.y+.22),b.z+nz*lat);v.g.lookAt(tmpV);
+  if(v.kind==='boat'){v.g.rotateX(-.06-Math.min(v.v/40,.06));v.g.rotateZ(Math.sin(clock*1.3)*.03)}
+  else if(v.g.userData.body){const c=pathAt(P_,s+8),turn=wrapA(Math.atan2(c.z-b.z,c.x-b.x)-Math.atan2(dz,dx));v.g.userData.body.rotation.z=lerp(v.g.userData.body.rotation.z,clamp(-turn*v.v*.05,-.06,.06),.1);v.g.userData.tl.emissiveIntensity=v.brake?5:1.2}
+  v.g.userData.wheels.forEach(w=>w.rotation.x+=v.v*dt/.4)});
+ if(VEH[0]){const g=VEH[0].g;subj.p.copy(g.position).y+=1;subj.h.set(0,0,1).applyQuaternion(g.quaternion).setY(0).normalize();subj.vel.copy(subj.h).multiplyScalar(VEH[0].v);subj.len=SUBJ.find(s=>s.id===S.subj)?.len||4.5}
+ else{subj.p.copy(LANDMARK);subj.h.set(1,0,0);subj.vel.set(0,0,0);subj.len=40}
+ if(wake&&VEH[0]){const tr=wake.userData.tr,g=VEH[0].g;wake.userData.acc=(wake.userData.acc||0)+dt;
+  if(wake.userData.acc>.08){wake.userData.acc=0;tr.unshift({x:g.position.x-subj.h.x*3.6,z:g.position.z-subj.h.z*3.6,fx:subj.h.x,fz:subj.h.z});if(tr.length>80)tr.pop()}
+  const arr=wake.geometry.attributes.position.array;for(let i=0;i<80;i++){const p=tr[Math.min(i,tr.length-1)]||{x:0,z:0,fx:0,fz:1},w=.8+i*.22;arr.set([p.x-p.fz*w,.12,p.z+p.fx*w,p.x+p.fz*w,.12,p.z-p.fx*w],i*6)}
+  wake.geometry.attributes.position.needsUpdate=true}}
+
+/* ---- aircraft ---- */
+let rotors=[],armL,armR;
+function buildDrone(){
+ if(droneObj){scene.remove(droneObj);disposeGroup(droneObj)}
+ D=rig();const s=D.size,g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:D.col}),dk=new THREE.MeshStandardMaterial({color:0x111111});rotors=[];
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.42*s,.18*s,.72*s),m);g.add(body);
+ armL=new THREE.Group();armR=new THREE.Group();armL.position.x=-.2*s;armR.position.x=.2*s;g.add(armL,armR);
+ m.roughness=.45;m.metalness=.3;dk.roughness=.5;dk.metalness=.6;
+ const pc=document.createElement('canvas');pc.width=pc.height=128;{const x=pc.getContext('2d'),gr=x.createRadialGradient(64,64,6,64,64,64);gr.addColorStop(0,'rgba(40,40,40,.9)');gr.addColorStop(.2,'rgba(60,60,60,.35)');gr.addColorStop(.85,'rgba(90,90,90,.22)');gr.addColorStop(1,'rgba(90,90,90,0)');x.fillStyle=gr;x.fillRect(0,0,128,128)}
+ const rd=new THREE.CircleGeometry(.3*s,24).rotateX(-Math.PI/2),rm=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(pc),transparent:true,side:THREE.DoubleSide,depthWrite:false});
+ const zs=D.octo?[-.45,-.15,.15,.45]:[-.36,.36];
+ for(const[side,grp]of[[-1,armL],[1,armR]])for(const z of zs){
+  const arm=new THREE.Mesh(new THREE.CylinderGeometry(.025*s,.025*s,.5*s,6).rotateZ(Math.PI/2),m);arm.position.set(side*.25*s,0,z*s*.9);grp.add(arm);
+  const mot=new THREE.Mesh(new THREE.CylinderGeometry(.05*s,.05*s,.08*s,10),dk);mot.position.set(side*.48*s,.05*s,z*s*.9);grp.add(mot);
+  const r=new THREE.Mesh(D.octo?new THREE.CircleGeometry(.2*s,20).rotateX(-Math.PI/2):rd,rm);r.position.set(side*.48*s,.1*s,z*s*.9);grp.add(r);rotors.push(r);
+  if(D.fold){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.02*s,.02*s,.38*s,6),m);leg.position.set(side*.3*s,-.19*s,z*s*.6);grp.add(leg)}}
+ if(!D.fold&&!D.fpv)for(const x of[-.22,.22]){const sk=new THREE.Mesh(new THREE.BoxGeometry(.03*s,.03*s,.7*s),dk);sk.position.set(x*s,-.36*s,0);g.add(sk);for(const z of[-.25,.25]){const lg=new THREE.Mesh(new THREE.CylinderGeometry(.015*s,.015*s,.34*s,5),dk);lg.position.set(x*s,-.2*s,z*s);g.add(lg)}}
+ const gim=new THREE.Mesh(new THREE.BoxGeometry(.16*s,.16*s,.2*s),dk);gim.position.set(0,D.fpv?.12*s:-.2*s,-.3*s);g.add(gim);
+ for(const[x,c]of[[-1,0xff2a2a],[1,0x2aff6a]]){const l=new THREE.Mesh(new THREE.SphereGeometry(.03*s,6,4),new THREE.MeshBasicMaterial({color:c}));l.position.set(x*.2*s,0,-.37*s);g.add(l)}
+ g.traverse(o=>o.layers.set(1));droneObj=g;scene.add(g);
+ S.lens=clamp(S.lens,0,D.lens.length-1);G.f=D.zoom?50:D.lens[S.lens];
+}
+function resetDrone(){if(!P.pos||!D)return;P.pos.copy(P.home);P.pos.y=groundH(P.home.x,P.home.z)+legH();P.vel.set(0,0,0);P.aAct.set(0,0,0);P.yaw=P.homeYaw;P.yr=0;P.pa=P.ra=0;P.flying=P.armed=false;P.auto=null;P.crash=0;P.bat=1;
+ G.tilt=G.tiltT=(D.fpv?20:-8)*D2R;G.panRel=0;G.panW=G.yaw=P.yaw;ai.t=0;ai.wait=0;if(VEH[0]&&S.runs){VEH[0].rs='hold';VEH[0].s=RUNP.sA}if(typeof RUN!=='undefined')goRun('idle')}
+const legH=()=>.3*(D?D.size:1)+.06;
+function wrapA(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a}
+
+/* ---- input ---- */
+const keys=new Set(),ks={thr:0,yaw:0,pit:0,rol:0,pan:0,tilt:0,zoom:0};let gpPrev=[[],[]];
+addEventListener('keydown',e=>{
+ if(e.code==='Tab'){e.preventDefault();toggleSetup();return}
+ if(setupOpen()){if(e.code==='Escape'||e.code==='Enter')toggleSetup(false);return}
+ keys.add(e.code);if(e.repeat)return;
+ const c={KeyT:'takeoff',KeyH:'rth',KeyR:'rec',KeyC:'center',KeyV:'view',KeyG:'grid',Digit1:['mode',0],Digit2:['mode',1],Digit3:['mode',2],KeyB:'brief',Space:'ready',BracketLeft:['lens',-1],BracketRight:['lens',1],Digit9:['iris',1],Digit0:['iris',-1],KeyY:'iso',KeyN:['nd',1],KeyM:['nd',-1],KeyP:'aipilot'}[e.code];
+ if(c){Array.isArray(c)?cmd(c[0],c[1]):cmd(c)}
+ if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()});
+addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
+const kax=(p,n)=>(keys.has(p)?1:0)-(keys.has(n)?1:0);
+const expo=v=>Math.sign(v)*(.35*Math.abs(v)+.65*Math.abs(v)**3);
+const dz=v=>Math.abs(v)<.08?0:v;
+function readInputs(dt){
+ const ramp=(k,t)=>{ks[k]+=clamp(t-ks[k],-dt*3.5,dt*3.5)};
+ ramp('thr',kax('KeyW','KeyS'));ramp('yaw',kax('KeyD','KeyA'));ramp('pit',kax('ArrowUp','ArrowDown'));ramp('rol',kax('ArrowRight','ArrowLeft'));
+ ramp('pan',kax('KeyL','KeyJ'));ramp('tilt',kax('KeyI','KeyK'));ramp('zoom',kax('KeyO','KeyU'));
+ if(setupOpen())for(const k in ks)ks[k]=0;
+ const I={thr:ks.thr,yaw:ks.yaw,pit:ks.pit,rol:ks.rol,pan:ks.pan,tilt:ks.tilt,zoom:ks.zoom};
+ let pads=[];try{pads=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(Boolean)}catch(e){}
+ pads.slice(0,2).forEach((gp,n)=>{const a=gp.axes.map(dz),b=gp.buttons.map(x=>x.pressed),bv=gp.buttons.map(x=>x.value||0);const edge=i=>b[i]&&!gpPrev[n][i];
+  if(n===0){I.yaw+=a[0]||0;I.thr+=-(a[1]||0);I.rol+=a[2]||0;I.pit+=-(a[3]||0);I.tilt+=(bv[7]||0)-(bv[6]||0)+(b[12]?1:0)-(b[13]?1:0);I.zoom+=(b[5]?1:0)-(b[4]?1:0);
+   if(edge(0))cmd('takeoff');if(edge(1))cmd('rth');if(edge(2))cmd('rec');if(edge(3))cmd('view');if(edge(9))toggleSetup();if(edge(8))cmd('center')}
+  else{I.pan+=a[0]||0;I.tilt+=-(a[1]||0);I.zoom+=(b[5]?1:0)-(b[4]?1:0)+(-(a[3]||0));if(edge(2))cmd('rec');if(edge(3))cmd('center')}
+  gpPrev[n]=b});
+ const now=performance.now(),pp=phone.pilot&&now-phone.pilot.at<700?phone.pilot.d:null,pc=phone.camera&&now-phone.camera.at<700?phone.camera.d:null;
+ if(pp){I.yaw+=pp.lx;I.thr+=pp.ly;I.rol+=pp.rx;I.pit+=pp.ry;I.tilt+=pp.tl}
+ if(pc){I.pan+=pc.px;I.tilt+=pc.py;I.zoom+=pc.z}
+ for(const k in I)I[k]=expo(clamp(I[k],-1,1));
+ if(S.pilot==='ai'&&Math.max(Math.abs(I.pit),Math.abs(I.rol),Math.abs(I.thr))>.6&&P.flying){S.pilot='human';toast('You have control');save()}
+ return I}
+function cmd(c,v,remote){
+ const r=rig();
+ if(c==='takeoff'){if(P.crash)return;if(!P.flying){P.armed=P.flying=true;P.auto='takeoff';toast('Motors on · taking off')}else{P.auto='land';toast('Landing')}}
+ else if(c==='rth'){if(P.flying){P.auto='rth';toast('Returning home')}}
+ else if(c==='rec'){rec?stopRec():startRec()}
+ else if(c==='center'){G.tiltT=r.fpv?G.tiltT:0;G.panW=P.yaw;G.panRel=0}
+ else if(c==='mode'){P.mode=clamp(v|0,0,2);toast(MODES[P.mode].n+' mode')}
+ else if(c==='gspeed'){G.spd=clamp(v|0,0,2)}
+ else if(c==='view'){view=(view+1)%3}
+ else if(c==='grid'){S.grid=!S.grid;save()}
+ else if(c==='brief'){nextBrief()}
+ else if(c==='ready'){if(RUN.st==='position'&&S.pilot!=='ai'){say('PIC','Ready at first position.');goRun('standby')}else if(RUN.st==='idle'&&!P.flying)toast('Take off first (T)')}
+ else if(c==='aipilot'){S.pilot=S.pilot==='ai'?'human':'ai';ai.t=0;ai.wait=0;toast(S.pilot==='ai'?'AI pilot has control':'You have control');save()}
+ else if(c==='aicam'){if(r.fpv){toast('The cinelifter camera is fixed');return}S.camera=S.camera==='ai'?'op':'ai';G.panW=G.yaw;toast(S.camera==='ai'?'AI camera operator on':'Camera operator has control');save()}
+ else if(c==='lens'){if(r.zoom)return;if(P.flying){toast('Land to change lenses');return}S.lens=clamp(S.lens+(v>0?1:-1),0,r.lens.length-1);G.f=r.lens[S.lens];toast(lensLbl());save()}
+ else if(c==='iris'){S.iris=clamp(S.iris+(v>0?1:-1),0,IRIS.length-1);save()}
+ else if(c==='iso'){const L=r.iso,i=L.indexOf(S.iso);S.iso=L[(i+1)%L.length];toast('ISO '+S.iso);save()}
+ else if(c==='nd'){if(P.flying&&!r.ndFlight){toast('ND filters are changed on the ground on this rig');return}const L=[0,2,3,4,5,6,7,8,9];S.nd=L[clamp(L.indexOf(S.nd)+(v>0?1:-1),0,L.length-1)];toast(S.nd?'ND '+S.nd+' stops':'ND clear');save()}
+ if(setupOpen()&&!remote)renderSetup()}
+function nextBrief(first){if(!first){S.shot=(S.shot+1)%SHOTS.length;shotDefaults();planCheck();say('AD',`Next set-up: ${shotName()}.`);if(S.runs&&!['idle','swap'].includes(RUN.st)){if(rec)stopRec();if(VEH[0]){VEH[0].rs='hold'}goRun(P.flying?'position':'idle')}}ai.t=0}
+
+/* ---- radio calls ---- */
+const comms=[];
+function say(who,txt){comms.unshift({who,txt});if(comms.length>6)comms.pop();
+ const el=$('comms');if(el)el.innerHTML=comms.map(c=>`<div class="${c.who}"><b>${c.who}</b>${esc(c.txt)}</div>`).join('');
+ if(S.voice){try{const u=new SpeechSynthesisUtterance(txt);u.rate=1.08;u.pitch={AD:1,PIC:.9,CAM:1.1,VEH:.8}[who]||1;speechSynthesis.speak(u)}catch(e){}}}
+
+/* ---- shot geometry: where the aircraft sits relative to the vehicle at time t into the move ---- */
+const shotName=()=>SHOTS[S.shot].name;
+function shotDefaults(){const sh=SHOTS[S.shot];S.pd=sh.d;S.ph=sh.h;if(D&&D.fpv){if(sh.id==='chase'){S.pd=8;S.ph=2}else if(sh.id==='side'){S.pd=10;S.ph=2.5}else if(sh.id==='pullback'){S.pd=15;S.ph=4}}save()}
+function geom(t){const sh=SHOTS[S.shot].id,d=S.pd,h=S.ph,sd=S.side,e=x=>sstep(0,1,x);
+ if(sh==='chase')return{a:-d,b:0,u:h};
+ if(sh==='side')return{a:0,b:sd*d,u:h};
+ if(sh==='orbit'){const g=t*.16;return{a:d*Math.sin(g),b:sd*d*Math.cos(g),u:h}}
+ if(sh==='top')return{a:0,b:0,u:h,travel:true};
+ if(sh==='reveal')return{a:d,b:sd*4,u:lerp(2.5,h,e(t/9))};
+ if(sh==='flyover')return{a:Math.max(d-11*t,-45),b:0,u:h};
+ if(sh==='pullback')return{a:lerp(8,d,e(t/12)),b:sd*2,u:lerp(2.5,h,e(t/12))};
+ return{a:d*.15,b:sd*d,u:h}}
+function placeShot(t,p,h,out){const g=geom(t),x=p.x+h.x*g.a-h.z*g.b,z=p.z+h.z*g.a+h.x*g.b;out.set(x,floorAt(x,z)+g.u,z);return g}
+const vehKind=()=>S.subj==='boat'?'boat':(S.subj==='suv'||S.subj==='convoy')?'suv':'car';
+const vehPath=()=>S.subj==='boat'&&BOAT?BOAT:PATH;
+
+/* ---- planner: simulate the run before flying it ---- */
+let PLAN={track:[],perTake:.15,lensIdx:1,lensF:35,F:null,A:null,B:null,lines:[],dur:0},RUNP={sA:0,sB:600};
+function planCheck(){
+ if(!PATH||!D||!P.home)return;
+ const VP=vehPath(),ds=VP.len/VP.N;let bi=0,bd=1e18;
+ for(let i=0;i<VP.N;i++){const dx=VP.x[i]-P.home.x,dz=VP.z[i]-P.home.z,d=dx*dx+dz*dz;if(d<bd){bd=d;bi=i}}
+ const rl=Math.min(S.rl,VP.len*.9);RUNP.sA=bi*ds-Math.min(60,rl*.1);RUNP.sB=RUNP.sA+rl;
+ const kin=KIN[vehKind()],top=Math.min(S.speed,S.subj==='boat'?95:999)/3.6,still=S.subj==='none';
+ const pp=new THREE.Vector3(),hv=new THREE.Vector3(),o=new THREE.Vector3(),pr=new THREE.Vector3();
+ let s=RUNP.sA,v=0,t=0,maxV=0,maxH=0,maxD=0,hits=0,close=0,dsum=0,n=0;const tr=[],dt=.25;
+ for(;t<(still?25:220);t+=dt){
+  if(!still){const here=pathAt(VP,s),rem=RUNP.sB-s,lim=Math.min(top,here.vl,Math.sqrt(Math.max(0,2*kin.dec*.8*rem)));v+=clamp(lim-v,-kin.dec*dt,kin.acc*dt);v=Math.max(0,v);s+=v*dt;if(t>2&&rem<1.5&&v<.5)break;
+   const a=pathAt(VP,s),b=pathAt(VP,s+3);pp.set(a.x,a.y+1,a.z);hv.set(b.x-a.x,0,b.z-a.z).normalize()}
+  else{pp.copy(LANDMARK);hv.set(1,0,0)}
+  placeShot(t,pp,hv,o);o.y=Math.min(o.y,P.home.y+125);
+  tr.push([o.x,o.z,o.y]);if(tr.length>4){const q=tr[tr.length-5];maxV=Math.max(maxV,Math.hypot(o.x-q[0],o.z-q[1],o.y-q[2])/(4*dt))}
+  maxH=Math.max(maxH,o.y-P.home.y);maxD=Math.max(maxD,Math.hypot(o.x-P.home.x,o.z-P.home.z));
+  const dd=o.distanceTo(pp);dsum+=dd;n++;if(Math.hypot(o.x-pp.x,o.z-pp.z)<6&&o.y-pp.y<5)close++;
+  for(const bx of BOXES)if(o.x>bx[0]-10&&o.x<bx[1]+10&&o.z>bx[2]-10&&o.z<bx[3]+10&&o.y<bx[4]+3){hits++;break}}
+ const dur=t,perTake=(dur+45)/(D.flight*60)*(1+.35*Math.min(maxV/D.vmax,1)),tpb=Math.max(0,Math.floor(.7/perTake));
+ const avgD=n?dsum/n:30,sh=SHOTS[S.shot],len=SUBJ.find(x=>x.id===S.subj)?.len||4.5;
+ let f=sh.frac*avgD*(D.sw)/Math.max(len,1)*.75;let li=0;
+ if(D.zoom)f=clamp(f,D.lens[0],D.lens[1]);else{li=D.lens.reduce((bi,x,k)=>Math.abs(Math.log(x/f))<Math.abs(Math.log(D.lens[bi]/f))?k:bi,0);f=D.lens[li]}
+ const kmh=x=>Math.round(x*3.6),L=[],W=(w,t)=>L.push({w,t});
+ W(0,`Run ${Math.round(rl)} m · about ${Math.round(dur)} s of action · aircraft needs up to ${kmh(maxV)} km/h`);
+ if(maxV>D.vmax*.95)W(1,`Too fast for the ${D.name} (${kmh(D.vmax)} km/h max). Slow the vehicle, stand further off on a longer lens, or use the cinelifter.`);
+ else if(maxV>D.vmax*.65*.85)W(D.sense?1:0,`Needs Sport mode${D.sense?': obstacle sensing is off, so brief extra clearance.':'.'}`);
+ else if(maxV>D.vmax*.3*.85)W(0,'Normal mode covers it with headroom.');else W(0,'Cine mode covers it: smoothest stick feel.');
+ if(maxH>120)W(1,`Plan reaches ${Math.round(maxH)} m above take-off: over the 120 m ceiling.`);
+ if(maxD>500)W(1,`Track goes ${Math.round(maxD)} m from the pilot: put a spotter out or move the launch point.`);
+ if(hits)W(1,'Track passes within 10 m of a structure: raise the height or swap sides.');
+ if(close)W(1,`Aircraft comes within 6 m of the vehicle: brief the driver and hold the height.`);
+ const mw=MAXWIND[D.id]||10;if(S.wind*1.3>mw)W(1,`Gusts near ${Math.round(S.wind*1.3)} m/s exceed the ${mw} m/s rating for this rig.`);
+ W(0,`Battery: about ${Math.round(perTake*100)}% per take incl. reset · ${tpb} take${tpb===1?'':'s'} per set before landing at 30%`);
+ W(0,`Lens: ${D.zoom?'Angénieux '+Math.round(f)+' mm':(D.lp||'')+f+' mm'} suits ${Math.round(avgD)} m on a ${len} m subject`);
+ const A=pathAt(VP,RUNP.sA),B=pathAt(VP,RUNP.sB);
+ PLAN={track:tr,perTake,lensIdx:li,lensF:f,F:tr[0]?{x:tr[0][0],z:tr[0][1]}:null,A:still?null:{x:A.x,z:A.z},B:still?null:{x:B.x,z:B.z},lines:L,dur};
+ renderPlanOut()}
+function renderPlanOut(){const el=$('planOut');if(el)el.innerHTML=PLAN.lines.map(l=>`<div class="${l.w?'w':''}">${l.w?'⚠ ':''}${esc(l.t)}</div>`).join('')}
+let planTO=0;function renderPlan(){if(!renderer)return;clearTimeout(planTO);planTO=setTimeout(planCheck,60)}
+
+/* ---- the 1st AD: runs the take sequence like a real unit ---- */
+const RUN={st:'idle',t:0,take:0,clip:0,swap:0,batN:1,f:{}};
+function goRun(st){RUN.st=st;RUN.t=0;RUN.f={}}
+const aiCamOn=()=>!D.fpv&&(S.camera==='ai'||(S.camera==='solo'&&S.pilot==='ai'));
+const firstDist=()=>{if(!AT)return 99;placeShot(0,subj.p,subj.h,AT);safeTarget(AT);return AT.distanceTo(P.pos)};
+function statusText(){const ai_=S.pilot==='ai';
+ if(!S.runs)return rec?'ROLLING':'LOOP';
+ return{idle:P.flying?'AIRBORNE':ai_?'PRE-FLIGHT':'TAKE OFF (T)',position:ai_?'TO FIRST POSITION':'FIRST POSITION · SPACE WHEN READY',standby:'STAND BY',roll:rec?'ROLLING':'ROLL CAMERA (R)',speed:'ROLLING',action:'ACTION',tail:'CUT',reset:'BACK TO ONE',swap:'BATTERY SWAP'}[RUN.st]||''}
+function director(dt){
+ if(!S.runs)return;RUN.t+=dt;const L=VEH[0],F=RUN.f;
+ if(RUN.st==='idle'){
+  if(aiCamOn()&&!P.flying&&!D.zoom&&!F.lens&&S.lens!==PLAN.lensIdx){F.lens=1;S.lens=PLAN.lensIdx;G.f=D.lens[S.lens];say('CAM',`Going on the ${lensLbl()} for this set-up.`)}
+  if(!F.brief&&RUN.t>.5&&!P.flying&&!setupOpen()){F.brief=1;say('AD',`Set-up: ${shotName()}, ${S.pd} m off, ${S.ph} m up. ${S.pilot==='ai'?'':'Pilot, launch when ready.'}`)}
+  if(P.flying&&!P.auto){goRun('position');if(S.pilot!=='ai')say('AD','Take it to first position, F on the map. Call ready.')}}
+ else if(RUN.st==='position'){
+  if(!P.flying){goRun('idle');return}
+  if(S.pilot==='ai'&&RUN.t>2&&firstDist()<4&&P.vel.length()<1.2){say('PIC',`First position, holding at ${Math.round(P.alt)} metres.`);goRun('standby')}}
+ else if(RUN.st==='standby'){
+  if(!F.c){F.c=1;if(aiCamOn()){autoExpose(true);say('CAM',`Framed up. ${lensLbl()}, T${IRIS[S.iris]}, ISO ${S.iso}${S.nd?', ND '+S.nd:''}. Exposure ${expErr>=0?'+':''}${expErr.toFixed(1)}.`)}}
+  if(RUN.t>2.6){say('AD',`Stand by. Take ${RUN.take+1}. Roll camera.`);goRun('roll')}}
+ else if(RUN.st==='roll'){
+  if(aiCamOn()&&!rec&&RUN.t>.7)startRec();
+  if(rec){say('CAM',`Rolling. ${clipName()}.`);goRun('speed')}else if(RUN.t>9&&!F.nag){F.nag=1;say('AD','Camera, we need you rolling.')}}
+ else if(RUN.st==='speed'){
+  if(RUN.t>1.6){RUN.take++;say('AD','And… action vehicle!');if(L){L.rs='go';setTimeout(()=>say('VEH','Car one moving.'),500)}say('PIC','Moving.');ai.t=0;goRun('action')}}
+ else if(RUN.st==='action'){
+  if(!P.flying){say('AD','Cut, cut! Aircraft down.');if(rec)stopRec('Aborted, aircraft down');goRun('reset');return}
+  if(L&&L.rs==='go'&&!F.speed&&L.v*3.6>=S.speed*.92){F.speed=1;say('VEH','At speed.')}
+  if((L&&L.rs==='stopped')||(!L&&RUN.t>25)||RUN.t>240){say('AD','Cut. Thank you.');goRun('tail')}}
+ else if(RUN.st==='tail'){if(RUN.t>1.5){if(rec&&aiCamOn())stopRec();say('AD','Reset. Back to one.');goRun('reset')}}
+ else if(RUN.st==='reset'){
+  if(rec&&RUN.t>5)stopRec();
+  if(RUN.t>3&&L&&L.rs!=='hold'){L.rs='hold';L.s=RUNP.sA;say('VEH','Car one back at one.')}
+  if(RUN.t>4.5){if(P.flying&&P.bat<PLAN.perTake+.3){say('PIC',`Battery ${Math.round(P.bat*100)}%. Not enough for another take, landing for a swap.`);if(S.pilot==='ai')cmd('rth');goRun('swap')}
+   else goRun(P.flying?'position':'idle')}}
+ else if(RUN.st==='swap'){
+  if(!P.flying&&!P.crash){RUN.swap+=dt;if(!F.down){F.down=1;say('PIC',D.id==='inspire3'?'Down safe. Hot-swapping the TB51s.':'Down safe. Changing batteries.')}
+   if(RUN.swap>(D.id==='inspire3'?18:40)){P.bat=1;RUN.batN++;RUN.swap=0;say('PIC',`Fresh batteries, set ${RUN.batN}. Ready to launch.`);goRun('idle')}}}
+}
+
+/* ---- recording and rushes ---- */
+const clipName=()=>`A${String(RUN.batN).padStart(3,'0')}C${String(RUN.clip).padStart(3,'0')}`;
+const tc=t=>{const f=Math.floor(t*25),p=n=>String(n).padStart(2,'0');return`${p(Math.floor(f/90000)%24)}:${p(Math.floor(f/1500)%60)}:${p(Math.floor(f/25)%60)}:${p(f%25)}`};
+const todTC=()=>tc(TODS[S.time]+clock);
+function startRec(){if(rec)return;rec=true;recT=0;RUN.clip++;sc={inF:0,comp:0,jerk:0,exp:0,expS:0,t:0,lw:G.yaw,lt:G.tilt,lwv:0,ltv:0,shake:0,tcIn:todTC(),clip:clipName()}}
+function stopRec(why){if(!rec)return;rec=false;if(recT<1.5){toast('Take too short to log');return}
+ const T=sc.t||1,inF=sc.inF/T,score=Math.round(100*(.5*inF+.2*sc.comp/T+.15*Math.max(0,1-sc.jerk/T)+.15*sc.exp/T)),N=[];
+ if(why)N.push(why);if(inF<.95)N.push(`Subject out of frame ${Math.round((1-inF)*100)}%`);
+ const ev=sc.expS/T;if(Math.abs(ev)>.7)N.push(`${ev>0?'Over':'Under'} ~${Math.abs(ev).toFixed(1)} stops`);
+ if(sc.jerk/T>.25)N.push('Bumpy operating');if(sc.comp/T<.45&&inF>.5)N.push('Loose composition');if(sc.shake/T>.4)N.push('Wind buffet visible');
+ const n=(takes[0]?.n||0)+1;
+ takes.unshift({n,clip:sc.clip,shot:shotName(),tcIn:sc.tcIn,tcOut:todTC(),dur:recT.toFixed(1),lens:lensLbl(),T:IRIS[S.iris],iso:S.iso,nd:S.nd,score,notes:N.join('; ')||'Clean',circ:score>=85});takes=takes.slice(0,40);
+ toast(`Take ${n} · ${sc.clip} · score ${score} · ${N.join('; ')||'clean'}`);if(setupOpen())renderSetup()}
+const lensLbl=()=>{const r=rig();return r.zoom?'Angénieux '+Math.round(G.f)+' mm':(r.lp||'')+r.lens[S.lens]+' mm'};
+let tt=0;const toast=m=>{const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3200)};
+
+/* ---- AI pilot: flies the plan like a working PIC ---- */
+let AT=null,AP=null;const AIV={x:0,y:0,z:0,fx:0,fy:0,fz:0,ok:false};
+function safeTarget(T){
+ T.y=Math.max(T.y,floorAt(T.x,T.z)+(D.fpv?1.5:2.5));
+ for(const b of BOXES){const nT=T.x>b[0]-15&&T.x<b[1]+15&&T.z>b[2]-15&&T.z<b[3]+15,nP=P.pos.x>b[0]-12&&P.pos.x<b[1]+12&&P.pos.z>b[2]-12&&P.pos.z<b[3]+12;if((nT||nP)&&T.y<b[4]+10)T.y=b[4]+12}
+ const hd=Math.hypot(T.x-subj.p.x,T.z-subj.p.z);if(hd<(D.fpv?4:8)&&T.y<subj.p.y+6)T.y=subj.p.y+6;
+ T.y=Math.min(T.y,P.home.y+118)}
+function aiPilot(dt,I){
+ if(!AT){AT=new THREE.Vector3();AP=new THREE.Vector3()}
+ if(P.crash)return;
+ if(!P.flying){AIV.ok=false;const ok=S.runs?(RUN.st==='idle'&&P.bat>.35):P.bat>.3;if(ok){ai.wait+=dt;if(ai.wait>2.5){say('PIC','Props clear. Motors on, lifting.');cmd('takeoff');ai.wait=0}}return}
+ if(P.auto)return;
+ if(!S.runs&&P.bat<.3){say('PIC','Thirty percent, bringing it home.');cmd('rth');return}
+ const act=S.runs?(RUN.st==='action'||RUN.st==='tail'):true;if(act)ai.t+=dt;
+ const sid=SHOTS[S.shot].id,t=S.runs?(act?ai.t:0):(['reveal','flyover','pullback'].includes(sid)?ai.t%20:ai.t);
+ const g=placeShot(t,subj.p,subj.h,AT);safeTarget(AT);
+ if(!AIV.ok||AT.distanceTo(AP)>25){AP.copy(AT);AIV.ok=true}
+ const k1=1-Math.exp(-dt/.35);AIV.fx=lerp(AIV.fx,(AT.x-AP.x)/dt,k1);AIV.fy=lerp(AIV.fy,(AT.y-AP.y)/dt,k1);AIV.fz=lerp(AIV.fz,(AT.z-AP.z)/dt,k1);AP.copy(AT);
+ const ex=AT.x-P.pos.x,ey=AT.y-P.pos.y,ez=AT.z-P.pos.z,eh=Math.hypot(ex,ez),kp=eh>30?.3:.6;
+ let vx=AIV.fx+ex*kp,vz=AIV.fz+ez*kp;const vy=AIV.fy+ey*.8;
+ if(eh>30&&!act){const c=Math.min(15,D.vmax*.55),h_=Math.hypot(vx,vz);if(h_>c){vx*=c/h_;vz*=c/h_}}
+ const need=Math.hypot(vx,vz),plan=Math.max(act?Math.hypot(AIV.fx,AIV.fz)*1.15+2:Math.min(need,D.vmax*.5),Math.abs(vy)>D.up*.55?D.vmax*.5:0),want=plan>D.vmax*.65*.9?2:plan>D.vmax*.3*.9?1:0;
+ if(want>P.mode||(want<P.mode&&plan<D.vmax*MODES[want].k*.7))P.mode=want;
+ const md=MODES[P.mode],vm=D.vmax*md.k;if(need>vm){vx*=vm/need;vz*=vm/need}
+ const k=1-Math.exp(-dt/.45);AIV.x=lerp(AIV.x,vx,k);AIV.z=lerp(AIV.z,vz,k);AIV.y=lerp(AIV.y,vy,k);
+ I.pit=clamp((AIV.x*fwd.x+AIV.z*fwd.z)/vm,-1,1);I.rol=clamp((AIV.x*rgt.x+AIV.z*rgt.z)/vm,-1,1);
+ I.thr=clamp(AIV.y/((AIV.y>0?D.up:D.dn)*(.4+.6*md.k)),-1,1);
+ const dx=subj.p.x-P.pos.x,dz_=subj.p.z-P.pos.z,yd=!g.travel&&Math.hypot(dx,dz_)>3?Math.atan2(-dx,-dz_):Math.atan2(-subj.h.x,-subj.h.z);
+ I.yaw=clamp(-wrapA(yd-P.yaw)*1.2/(D.yaw*D2R*md.yk),-1,1);
+}
+/* ---- AI camera operator: anticipates, holds composition, ignores jitter ---- */
+const AIC={wy:0,wt:0,pb:null,pe:null,fb:0,fe:0,side:1};
+const COMP={chase:[0,-.08],side:[.33,0],orbit:[0,0],top:[0,0],reveal:[0,-.12],flyover:[0,0],pullback:[0,-.05],long:[.33,0]};
+function aiCamera(dt){
+ const sid=SHOTS[S.shot].id,ax=subj.p.x-camOp.position.x,ay=subj.p.y-.4-camOp.position.y,az=subj.p.z-camOp.position.z,hd=Math.hypot(ax,az);
+ const brg=Math.atan2(-ax,-az),el=Math.atan2(ay,hd);
+ const wb=AIC.pb==null?0:wrapA(brg-AIC.pb)/dt,we=AIC.pe==null?0:(el-AIC.pe)/dt;AIC.pb=brg;AIC.pe=el;
+ const kf=1-Math.exp(-dt/.3);AIC.fb=lerp(AIC.fb,clamp(wb,-2,2),kf);AIC.fe=lerp(AIC.fe,clamp(we,-2,2),kf);
+ const cr=Math.cos(G.yaw)*subj.vel.x-Math.sin(G.yaw)*subj.vel.z;if(Math.abs(cr)>2)AIC.side=Math.sign(cr);
+ const[cx,cy]=COMP[sid]||[0,0],vf=vfov()*D2R/2,hf=Math.atan(Math.tan(vf)*16/9);
+ const lx=(sid==='side'||sid==='long')?-AIC.side*cx:cx;
+ let yawT=brg+lx*hf,tiltT=el-cy*vf;if(sid==='top'&&hd<12){tiltT=-Math.PI/2;yawT=Math.atan2(-subj.h.x,-subj.h.z)}
+ const mx=[25,50,95][G.spd]*D2R,acc=[.8,1.4,2.4][G.spd];
+ const ctrl=(cur,target,ff,key)=>{let e=wrapA(target-cur);const db=.35*D2R;e=Math.sign(e)*Math.max(0,Math.abs(e)-db);const want=clamp(ff+e*1.8,-mx,mx);AIC[key]+=clamp(want-AIC[key],-acc*dt,acc*dt);return AIC[key]};
+ if(D.pan&&S.camera!=='solo')G.panW+=ctrl(G.panW,yawT,AIC.fb,'wy')*dt;
+ G.tiltT=clamp(G.tiltT+ctrl(G.tiltT,tiltT,AIC.fe,'wt')*dt,D.gt[0]*D2R,D.gt[1]*D2R);
+ if(D.zoom){const dist=Math.hypot(hd,ay),want=clamp((SHOTS[S.shot].frac*dist*D.sw/Math.max(subj.len,1))*.75,D.lens[0],D.lens[1]),r=Math.log(want/G.f);G.f*=Math.exp(clamp(r,-.05*dt,.05*dt)*(Math.abs(r)>.08?1:0))}
+ if(!rec&&Math.abs(expErr)>.35){ai.expT+=dt;if(ai.expT>1){ai.expT=0;autoExpose(P.flying)}}
+}
+
+/* ---- flight physics ---- */
+let alertMsg='';
+function step(dt,I){
+ clock+=dt;const md=MODES[P.mode];alertMsg='';
+ const gust=S.wind*(.75+.3*Math.sin(clock*.5)+.3*vn(clock*.35,7));
+ Wv.set(Math.cos(wind.dir)*gust+vn(clock*.9,3)*S.wind*.18,0,Math.sin(wind.dir)*gust+vn(clock*.9,11)*S.wind*.18);wind.g=Wv.length();
+ P.wEst.lerp(Wv,1-Math.exp(-dt/1.6));
+ if(P.crash){P.crash-=dt;P.vel.y-=G0*dt;P.pos.addScaledVector(P.vel,dt);const gh=floorAt(P.pos.x,P.pos.z);if(P.pos.y<gh+.2){P.pos.y=gh+.2;P.vel.multiplyScalar(.3)}alertMsg='CRASH · resetting';if(P.crash<=0)resetDrone();updateVehicles(dt);return}
+ fwd.set(-Math.sin(P.yaw),0,-Math.cos(P.yaw));rgt.set(Math.cos(P.yaw),0,-Math.sin(P.yaw));
+ const gh=floorAt(P.pos.x,P.pos.z),agl=P.pos.y-gh;
+ if(P.auto==='rth'&&S.pilot!=='ai'&&(Math.abs(I.pit)>.35||Math.abs(I.rol)>.35||Math.abs(I.thr)>.35)){P.auto=null;toast('Return home cancelled')}
+ let yawCmd=-I.yaw*D.yaw*D2R*md.yk;
+ if(!P.flying){P.vel.set(0,0,0);P.aAct.set(0,0,0);P.pa=P.ra=0;P.yr=0}
+ else{
+  const vmax=D.vmax*md.k;
+  if(P.auto==='takeoff'){vd.set(0,2.5,0);yawCmd=0;if(agl>1.8)P.auto=null}
+  else if(P.auto==='land'){vd.set(0,agl>8?-3:-1,0);yawCmd=0}
+  else if(P.auto==='rth'){const hx=P.home.x-P.pos.x,hz=P.home.z-P.pos.z,hd=Math.hypot(hx,hz),cl=Math.max(P.home.y+30,gh+15);
+   if(P.pos.y<cl-1&&hd>5)vd.set(0,4,0);else if(hd>3){const s=Math.min(12,hd*.5);vd.set(hx/hd*s,0,hz/hd*s)}else P.auto='land';
+   yawCmd=clamp(wrapA(Math.atan2(-hx,-hz)-P.yaw)*1.5,-.8,.8)}
+  else{vd.copy(fwd).multiplyScalar(I.pit*vmax).addScaledVector(rgt,I.rol*vmax);vd.y=I.thr>0?I.thr*D.up*(.4+.6*md.k):I.thr*D.dn*(.4+.6*md.k);
+   if(D.sense&&P.mode<2){if(agl<2.2&&vd.y<0&&I.thr>-.6)vd.y=Math.max(vd.y,-.4);
+    const sp=Math.hypot(P.vel.x,P.vel.z);if(sp>1){const lx=P.pos.x+P.vel.x*1.7+P.vel.x/sp*4,lz=P.pos.z+P.vel.z*1.7+P.vel.z/sp*4;let blk=floorAt(lx,lz)>P.pos.y-1;
+     for(const b of BOXES)if(lx>b[0]-3&&lx<b[1]+3&&lz>b[2]-3&&lz<b[3]+3&&P.pos.y<b[4]+2){blk=true;break}
+     if(blk){const ux=P.vel.x/sp,uz=P.vel.z/sp,dd=vd.x*ux+vd.z*uz;if(dd>0){vd.x-=dd*ux;vd.z-=dd*uz}alertMsg='OBSTACLE · BRAKING'}}}}
+  const hv=Math.hypot(vd.x,vd.z);if(hv>vmax&&P.auto!=='rth'){vd.x*=vmax/hv;vd.z*=vmax/hv}
+  const kd=G0*Math.tan(D.tilt*D2R)/(D.vmax*D.vmax),rx=P.vel.x-P.wEst.x,rz=P.vel.z-P.wEst.z,rm=Math.hypot(rx,rz);
+  let ax=(vd.x-P.vel.x)*md.r+kd*D.ws*rm*rx,az=(vd.z-P.vel.z)*md.r+kd*D.ws*rm*rz;
+  const amax=G0*Math.tan(D.tilt*md.t*D2R*(P.auto==='rth'?1.2:1)),am=Math.hypot(ax,az);if(am>amax){ax*=amax/am;az*=amax/am}
+  const k=1-Math.exp(-dt/D.tau);P.aAct.x+=(ax-P.aAct.x)*k;P.aAct.z+=(az-P.aAct.z)*k;
+  const tx=P.vel.x-Wv.x,tz=P.vel.z-Wv.z,tm=Math.hypot(tx,tz);
+  P.vel.x+=(P.aAct.x-kd*D.ws*tm*tx)*dt;P.vel.z+=(P.aAct.z-kd*D.ws*tm*tz)*dt;
+  const twr=D.twr*(.8+.2*P.bat),ay=clamp((vd.y-P.vel.y)*2.6,-7,G0*(twr-1));
+  P.vel.y+=(ay-.04*P.vel.y*Math.abs(P.vel.y)+vn(clock*2.3,5)*S.wind*.05*D.ws)*dt;
+  P.pos.addScaledVector(P.vel,dt);
+  P.pa=-Math.atan((P.aAct.x*fwd.x+P.aAct.z*fwd.z)/G0);P.ra=-Math.atan((P.aAct.x*rgt.x+P.aAct.z*rgt.z)/G0);
+  const ng=floorAt(P.pos.x,P.pos.z),fl=ng+legH(),spd=P.vel.length();
+  if(P.pos.y>P.home.y+120){P.pos.y=P.home.y+120;if(P.vel.y>0)P.vel.y=0;alertMsg='ALTITUDE LIMIT 120 m'}
+  if(P.pos.y<fl){
+   if(S.env==='coast'&&groundH(P.pos.x,P.pos.z)<0)crash('Ditched in the water');
+   else if(spd>4.2)crash('Ground strike at '+spd.toFixed(1)+' m/s');
+   else{P.pos.y=fl;if(P.vel.y<0)P.vel.y=0;if(P.auto==='land'||(I.thr<-.6&&spd<1.5)){P.flying=P.armed=false;P.auto=null;toast('Landed · motors off')}}}
+  for(const b of BOXES)if(P.pos.x>b[0]&&P.pos.x<b[1]&&P.pos.z>b[2]&&P.pos.z<b[3]&&P.pos.y<b[4]){crash('Hit a building');break}
+  if(!alertMsg){let near=99;for(const b of BOXES){if(P.pos.y>b[4]+3)continue;const dx=Math.max(b[0]-P.pos.x,0,P.pos.x-b[1]),dz2=Math.max(b[2]-P.pos.z,0,P.pos.z-b[3]);near=Math.min(near,Math.hypot(dx,dz2))}if(near<9)alertMsg='OBSTACLE '+near.toFixed(0)+' m'}
+  P.bat-=dt/(D.flight*60)*(.85+.35*Math.hypot(P.vel.x,P.vel.z)/D.vmax+.2*Math.max(0,P.vel.y)/D.up);
+  if(P.bat<.25&&P.bat>0)alertMsg=alertMsg||'LOW BATTERY · '+Math.round(P.bat*100)+'%';
+  if(P.bat<=0&&P.auto!=='land'){P.bat=0;P.auto='land';toast('Battery critical: forced landing')}
+  if(wind.g>D.vmax*.45)alertMsg=alertMsg||'STRONG WIND';
+ }
+ P.yr+=(yawCmd-P.yr)*(1-Math.exp(-dt/.18));P.yaw+=P.yr*dt;
+ P.alt=P.pos.y-P.home.y;
+ // gimbal + lens
+ const gs=[22,45,90][G.spd]*D2R;
+ if(aiCamOn())aiCamera(dt);
+ else{
+  if(D.fpv){if(!P.flying)G.tiltT=clamp(G.tiltT+I.tilt*gs*dt*.5,D.gt[0]*D2R,D.gt[1]*D2R)}
+  else G.tiltT=clamp(G.tiltT+I.tilt*gs*dt,D.gt[0]*D2R,D.gt[1]*D2R);
+  if(D.pan){if(S.camera!=='solo')G.panW+=-I.pan*gs*dt;else G.panRel=clamp(G.panRel-I.pan*gs*dt,-Math.PI,Math.PI)}
+  if(D.zoom)G.f=clamp(G.f*Math.exp(I.zoom*dt*.7),D.lens[0],D.lens[1])}
+ if(!D.zoom)G.f=D.lens[S.lens];
+ const kk=1-Math.exp(-dt/[.08,.2,.45][S.gsm]);G.tilt=lerp(G.tilt,G.tiltT,D.fpv?1:kk);
+ const ty=!D.pan?P.yaw:S.camera==='solo'?P.yaw+G.panRel:G.panW;G.yaw+=wrapA(ty-G.yaw)*(D.fpv?1:kk);
+ expErr=sceneEV-camEV(S.iso,S.iris,S.nd);
+ if(rec){recT+=dt;scoreFrame(dt)}
+ updateVehicles(dt);
+}
+function crash(why){P.crash=2.6;P.flying=P.armed=false;P.auto=null;P.vel.multiplyScalar(.4);toast(why);say('PIC',why+'!');if(rec)stopRec('Aborted: '+why.toLowerCase())}
+function scoreFrame(dt){
+ sc.t+=dt;sCam.position.copy(camOp.position);sCam.quaternion.copy(camOp.quaternion);sCam.fov=vfov();sCam.updateProjectionMatrix();sCam.updateMatrixWorld();
+ pv.copy(subj.p);const dist=pv.distanceTo(sCam.position);pv.project(sCam);
+ const lx=S.frame==='916'?(9/16)/(16/9):1,ly=S.frame==='239'?(16/9)/2.39:1;
+ const x=pv.x/lx,y=pv.y/ly,size=Math.min(subj.len,8)/Math.max(dist,1)/(2*Math.tan(sCam.fov*D2R/2))/ly;
+ const inside=pv.z<1&&Math.abs(x)<1&&Math.abs(y)<1&&size>.02;
+ if(inside){sc.inF+=dt;let d=9;for(const[a,b]of[[0,0],[-1/3,-1/3],[1/3,-1/3],[-1/3,1/3],[1/3,1/3]])d=Math.min(d,Math.hypot(x-a*2,y-b*2)/2);sc.comp+=dt*(1-Math.min(d/.45,1))}
+ const wv=wrapA(G.yaw-sc.lw)/dt,tv=(G.tilt-sc.lt)/dt,j=Math.hypot(wv-sc.lwv,tv-sc.ltv)/dt;sc.jerk+=dt*Math.min(j/6,1);
+ sc.lw=G.yaw;sc.lt=G.tilt;sc.lwv=wv;sc.ltv=tv;sc.exp+=dt*(1-Math.min(Math.abs(expErr)/2,1));sc.expS+=expErr*dt;if(wind.g>D.vmax*.4)sc.shake+=dt;
+ $('score').textContent=`In frame ${Math.round(100*sc.inF/sc.t)}%`}
+
+/* ---- render ---- */
+function frameRect(){const W=innerWidth,H=innerHeight;let w=W,h=W*9/16;if(h>H){h=H;w=H*16/9}
+ if(S.frame==='239')h=w/2.39;else if(S.frame==='916')w=h*9/16;return{x:(W-w)/2,y:(H-h)/2,w,h,h169:Math.min(H,W*9/16)}}
+const vfov=()=>2*Math.atan(D.sw*9/16/(2*G.f))/D2R;
+function placeCams(){
+ const s=D.size;
+ if(D.fpv){camOp.position.copy(P.pos).addScaledVector(fwd,.32*s).y+=.12*s;camOp.rotation.set(G.tilt+P.pa,P.yaw,P.ra,'YXZ')}
+ else{camOp.position.copy(P.pos).addScaledVector(fwd,.3*s).y-=.22*s;const j=wind.g*.00035*(1.2-D.ws*.2)*(S.gsm===0?1.6:1);camOp.rotation.set(G.tilt+(Math.random()-.5)*j,G.yaw+(Math.random()-.5)*j,0,'YXZ')}
+ camFPV.position.copy(P.pos).addScaledVector(fwd,.4*s).y+=.06*s;camFPV.rotation.set(P.pa*.6-.06,P.yaw,P.ra,'YXZ');
+ const want=tmpV.copy(P.pos).addScaledVector(fwd,-7*Math.max(s,.6));want.y+=2.4*Math.max(s,.6);
+ camChase.position.lerp(want,.08);const cg=floorAt(camChase.position.x,camChase.position.z)+1;if(camChase.position.y<cg)camChase.position.y=cg;camChase.lookAt(P.pos);
+ droneObj.position.copy(P.pos);droneObj.rotation.set(P.pa,P.yaw,P.ra,'YXZ');
+ const up=D.fold&&P.flying&&P.alt>2.5?.42:0;armL.rotation.z=lerp(armL.rotation.z,-up,.05);armR.rotation.z=lerp(armR.rotation.z,up,.05);
+ rotors.forEach((r,i)=>r.rotation.y+=P.armed?(i%2?1.6:-1.6):0);
+ const sc=VEH[0]&&VEH[0].g.position.distanceTo(P.pos)<160?tmpV.copy(P.pos).lerp(VEH[0].g.position,.5):tmpV.copy(P.pos);sun.target.position.copy(sc);sun.position.copy(sc).addScaledVector(skyMat.uniforms.sd.value,420)}
+function prepCam(c,w,h,fix){
+ c.aspect=w/h;if(c===camOp){const v=vfov(),scale=fix?h/fix:1;c.fov=Math.min(2*Math.atan(Math.tan(v*D2R/2)*scale)/D2R,150)}
+ renderer.toneMappingExposure=c===camOp?1.05*Math.pow(2,clamp(expErr,-5,5)):1.05;
+ c.updateProjectionMatrix();sky.position.copy(c.position);if(sky2)sky2.position.copy(c.position);if(stars)stars.position.copy(c.position);if(DUST)DUST.material.uniforms.vh.value=h*renderer.getPixelRatio()/2}
+function renderView(c,x,y,w,h,fix){
+ const H=innerHeight;renderer.setViewport(x,H-y-h,w,h);renderer.setScissor(x,H-y-h,w,h);prepCam(c,w,h,fix);renderer.render(scene,c)}
+let streamT=0;
+function render(t){
+ const W=innerWidth,H=innerHeight,pr=renderer.getPixelRatio();renderer.setScissorTest(true);renderer.shadowMap.needsUpdate=true;
+ if((streams.pilot||streams.camera)&&t-streamT>55){streamT=t;
+  for(const role of['pilot','camera']){const st=streams[role];if(!st)continue;const c=role==='pilot'?camFPV:camOp;renderView(c,0,0,320,180,c===camOp?180:0);
+   try{st.g.drawImage(renderer.domElement,0,0,320*pr,180*pr,0,0,640,360)}catch(e){}}}
+ const cams=[camOp,camFPV,camChase],main=cams[view],pipC=view===0?camFPV:camOp,fr=frameRect();
+ if(composer){renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);prepCam(main,W,H,main===camOp?fr.h169:0);rp.camera=main;
+  lookPass.uniforms.grain.value=main===camOp?.016*Math.sqrt(S.iso/800):main===camFPV?.04:.01;lookPass.uniforms.vig.value=main===camOp?.38:.22;lookPass.uniforms.ca.value=main===camFPV?.003:.0012;lookPass.uniforms.time.value=(t*.001)%100;
+  composer.render();renderer.setScissorTest(true)}
+ else renderView(main,0,0,W,H,main===camOp?fr.h169:0);
+ const pw=Math.round(Math.min(W*.27,420)),ph=Math.round(pw*9/16),px=W-pw-12,py=H-ph-72;
+ renderView(pipC,px,py,pw,ph,pipC===camOp?ph:0);
+ const pip=$('pip');pip.style.cssText=`left:${px}px;top:${py}px;width:${pw}px;height:${ph}px`;
+ $('pipLbl').textContent=pipC===camOp?'CAMERA':'PILOT FPV';
+ $('viewLbl').textContent=['CAMERA','PILOT FPV','CHASE'][view];
+ const showF=main===camOp&&S.frame!=='off';const m=(id,l,tp,w,h)=>{const e=$(id);e.hidden=!showF;if(showF)e.style.cssText=`left:${l}px;top:${tp}px;width:${w}px;height:${h}px`};
+ m('mT',0,0,W,fr.y);m('mB',0,fr.y+fr.h,W,H-fr.y-fr.h);m('mL',0,fr.y,fr.x,fr.h);m('mR',fr.x+fr.w,fr.y,W-fr.x-fr.w,fr.h);
+ const g=$('grid');g.hidden=main!==camOp;g.classList.toggle('nogrid',!S.grid);g.style.cssText=`left:${fr.x}px;top:${fr.y}px;width:${fr.w}px;height:${fr.h}px`;$('cross').hidden=main!==camOp}
+
+/* ---- HUD, map, telemetry ---- */
+const mapC=$('map').getContext('2d');let hudT=0,telT=0,mapT=0;
+function hud(){
+ const hs=Math.hypot(P.vel.x,P.vel.z),d=Math.hypot(P.pos.x-P.home.x,P.pos.z-P.home.z),bat=Math.max(0,P.bat*100);
+ $('recDot').classList.toggle('on',rec);$('tc').textContent=tc(recT);
+ $('camInfo').textContent=`${D.name} · ${D.cam} · ${D.res}`;
+ $('lensInfo').innerHTML=`<b>${esc(lensLbl())}</b> · T${IRIS[S.iris]} · ISO ${S.iso} · ${S.nd?'ND '+S.nd:'no ND'} · 1/50`;
+ const e=clamp(expErr,-3,3);$('expNeedle').style.left=(50+e/3*50)+'%';$('expTxt').textContent='EXP '+(expErr>0?'+':'')+expErr.toFixed(1);$('exp').classList.toggle('bad',Math.abs(expErr)>1);
+ const pan=Math.round(wrapA(G.yaw-P.yaw)/D2R),tl=Math.round(G.tilt/D2R);
+ const cell=(k,v,w)=>`<div${w?' class="warn"':''}><span>${k}</span>${v}</div>`;
+ $('tel').innerHTML=cell('H',P.alt.toFixed(1)+' m',P.alt>110)+cell('D',d.toFixed(0)+' m')+cell('H.S',(hs*3.6).toFixed(0)+' km/h')+cell('V.S',P.vel.y.toFixed(1)+' m/s')+
+  cell('MODE',MODES[P.mode].n+(P.auto?' · '+{takeoff:'Take-off',land:'Landing',rth:'RTH'}[P.auto]:'')+(P.flying?'':' · on ground'))+cell('BAT',bat.toFixed(0)+'%',bat<25)+cell('WIND',wind.g.toFixed(1)+' m/s',wind.g>D.vmax*.4)+
+  cell('GIMBAL',`P ${pan}° T ${tl}°`)+cell('SUBJECT',VEH[0]?(VEH[0].v*3.6).toFixed(0)+' km/h':'–')+cell('CREW',(S.pilot==='ai'?'AI pilot':'Pilot')+' · '+{op:'Operator',ai:'AI camera',solo:'Pilot cam'}[S.camera]);
+ $('alert').textContent=alertMsg;
+ $('runSt').textContent=statusText()||'SHOT';$('briefTxt').textContent=`${shotName()} · ${SHOTS[S.shot].desc} · ${S.pd} m off, ${S.ph} m up`+(S.runs?` · take ${RUN.take+(['action','tail'].includes(RUN.st)?0:1)}`:'');
+ const now=performance.now(),on=r=>phone[r]&&now-phone[r].at<2000;
+ for(const[a,b,r,isAI]of[['cP','sP','pilot',S.pilot==='ai'],['cC','sC','camera',S.camera==='ai']]){const lk=!!on(r);$(a).className='pill'+(isAI?' ai':lk?' on':'');$(a).textContent=(r==='pilot'?'Pilot':'Camera')+(isAI?' · AI':lk?' · phone':'');$(b).classList.toggle('on',lk);$(b).textContent=lk?'linked':'waiting'}
+ if(!rec)$('score').textContent=takes[0]?`Last ${takes[0].clip} · ${takes[0].score}`:'';
+}
+function sendTel(){if(!NET)return;NET.emit('tel',{a:+P.alt.toFixed(1),d:Math.round(Math.hypot(P.pos.x-P.home.x,P.pos.z-P.home.z)),hs:+Math.hypot(P.vel.x,P.vel.z).toFixed(1),b:Math.round(P.bat*100),m:P.mode,f:P.flying,r:rec,tc:tc(recT),lens:lensLbl(),ev:+expErr.toFixed(1),ap:S.pilot==='ai',ac:S.camera==='ai',cm:comms[0]?comms[0].who+': '+comms[0].txt:''})}
+function drawMap(){
+ const g=mapC,W=340,sc_=.42,cx=W/2,cy=W/2;g.clearRect(0,0,W,W);g.save();g.beginPath();g.arc(cx,cy,W/2-2,0,7);g.clip();
+ const tx=x=>cx+(x-P.pos.x)*sc_,tz=z=>cy+(z-P.pos.z)*sc_;
+ g.fillStyle='rgba(150,160,175,.45)';for(const b of BOXES){const x=tx(b[0]),y=tz(b[2]);if(x>-40&&x<W&&y>-40&&y<W)g.fillRect(x,y,(b[1]-b[0])*sc_,(b[3]-b[2])*sc_)}
+ for(const[p,col]of[[PATH,'#c8ccd4'],[BOAT,'#4fb3d9']]){if(!p)continue;g.strokeStyle=col;g.lineWidth=3;g.beginPath();for(let i=0;i<=p.N;i+=2){const k=i%p.N;i?g.lineTo(tx(p.x[k]),tz(p.z[k])):g.moveTo(tx(p.x[k]),tz(p.z[k]))}g.stroke()}
+ g.fillStyle='#ff5a1f';g.font='bold 22px Barlow,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('H',tx(P.home.x),tz(P.home.z));
+ if(PLAN.track.length>1){g.strokeStyle='rgba(255,138,92,.9)';g.lineWidth=2.5;g.setLineDash([8,6]);g.beginPath();PLAN.track.forEach(([x,z],i)=>i?g.lineTo(tx(x),tz(z)):g.moveTo(tx(x),tz(z)));g.stroke();g.setLineDash([])}
+ g.font='bold 20px Barlow,sans-serif';for(const[k,m,c]of[['A',PLAN.A,'#b5e48c'],['B',PLAN.B,'#b5e48c'],['F',PLAN.F,'#ff8a5c']]){if(!m)continue;g.fillStyle='rgba(0,0,0,.7)';g.beginPath();g.arc(tx(m.x),tz(m.z),12,0,7);g.fill();g.fillStyle=c;g.fillText(k,tx(m.x),tz(m.z)+1)}
+ VEH.forEach((v,i)=>{g.fillStyle=i?'#ffd54d':'#ff3b3b';g.beginPath();g.arc(tx(v.g.position.x),tz(v.g.position.z),7,0,7);g.fill()});
+ const hf=Math.atan(Math.tan(vfov()*D2R/2)*16/9);g.fillStyle='rgba(255,255,255,.16)';g.beginPath();g.moveTo(cx,cy);
+ for(const a of[-hf,hf]){const ang=G.yaw+a;g.lineTo(cx-Math.sin(ang)*140,cy-Math.cos(ang)*140)}g.closePath();g.fill();
+ g.translate(cx,cy);g.rotate(-P.yaw);g.fillStyle='#fff';g.beginPath();g.moveTo(0,-13);g.lineTo(9,10);g.lineTo(0,5);g.lineTo(-9,10);g.closePath();g.fill();g.restore()}
+
+let last=performance.now();
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000)||.016;last=t;
+ if(water)water.material.uniforms.time.value+=dt*.6;updateDust(dt);
+ const I=readInputs(dt);director(dt);if(S.pilot==='ai')aiPilot(dt,I);step(dt,I);placeCams();render(t);
+ if(t-hudT>100){hudT=t;hud()}if(t-mapT>50){mapT=t;drawMap()}if(t-telT>200){telT=t;sendTel()}}
+}
+}
+</script>
+</body>
+</html>
