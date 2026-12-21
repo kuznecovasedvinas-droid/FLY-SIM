@@ -86,6 +86,14 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 #comms .AD{border-color:#ffd54d}#comms .AD b{color:#ffd54d}#comms .PIC{border-color:#ff8a5c}#comms .PIC b{color:#ff8a5c}#comms .CAM{border-color:#7cc4ff}#comms .CAM b{color:#7cc4ff}#comms .VEH{border-color:#b5e48c}#comms .VEH b{color:#b5e48c}
 .plan{margin-top:10px;display:grid;gap:4px;font-size:14px}.plan div{padding:6px 10px;border-radius:8px;background:var(--panel2);color:#c9d6e2}.plan .w{color:var(--warn);background:#2a2110}
 #takes button{min-height:30px;padding:0 10px;margin-left:6px;font-size:13px}#takes .circ{color:var(--acc);font-weight:700}
+#attrib{position:absolute;right:12px;top:58px;font-size:11px;color:rgba(255,255,255,.75);text-shadow:0 1px 2px #000;pointer-events:none;text-align:right;max-width:50vw}
+.realbox{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#0b1016}
+.rrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}.rrow label{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:13.5px}
+.realbox input,.lib input,.lib textarea,#takes input{font:inherit;font-size:16px;color:var(--ink);background:#06090d;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:40px}
+#rq{flex:1;min-width:200px}#rlat,#rlon{width:130px}#rutc{width:72px}
+.lib{display:grid;gap:8px}.lib textarea{resize:vertical}.filebtn{display:inline-flex;align-items:center;cursor:pointer}
+#libList{margin:0;padding-left:18px;font-size:14px}#libList li{margin:6px 0}#libList small{display:block;color:var(--mut)}#libList span button,#takes li button{min-height:30px;padding:0 10px;font-size:13px;margin:4px 6px 0 0}
+#takes input{width:100%;min-height:34px;font-size:14px;margin-top:4px}
 #toast{position:absolute;left:50%;bottom:88px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 16px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
 @media(max-width:760px){#map{width:110px;height:110px;top:100px}#brief{top:auto;bottom:120px}#camInfo{display:none}}
@@ -111,6 +119,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
  <div id="pip"><span id="pipLbl">PILOT FPV</span></div>
  <footer id="tel"></footer>
  <div id="alert"></div>
+ <div id="attrib"></div>
  <div id="comms"></div>
  <div id="toast"></div>
 
@@ -187,6 +196,14 @@ td:last-child{color:var(--mut)}
    <div class="sgrid">
     <div class="col">
      <h2>Location</h2><div class="cards" id="oEnv"></div>
+     <div id="realBox" class="realbox" hidden>
+      <div class="rrow"><input id="rq" placeholder="Search a road, place or landmark, e.g. Al Qudra Road Dubai" autocomplete="off"><button id="rgo">Search</button></div>
+      <div class="chips" id="rres"></div>
+      <div class="rrow"><label>Lat<input id="rlat" inputmode="decimal"></label><label>Lon<input id="rlon" inputmode="decimal"></label><button id="rload" class="primary">Build this place</button></div>
+      <div class="rrow"><label>Shoot date<input type="date" id="rdate"></label><label>Local time<input type="time" id="rtime"></label><label>UTC +<input type="number" id="rutc" step="0.5" min="-12" max="14"></label></div>
+      <p class="note" id="rsun"></p><p class="note" id="rstat"></p>
+      <h2>Road for the vehicle</h2><div class="chips" id="rroads"><span class="note">Build a place to list its roads.</span></div>
+     </div>
      <h2>What to film</h2><div class="chips" id="oSubj"></div>
      <label class="row">Vehicle top speed <b id="spdV"></b><input type="range" id="spd" min="20" max="200" step="5"></label>
      <p class="note">Vehicles brake for corners like real drivers.</p>
@@ -233,6 +250,10 @@ td:last-child{color:var(--mut)}
       <tr><td>V · G · B · Tab</td><td>View · grid · next set-up · setup</td></tr>
       <tr><td>Gamepad</td><td>Pad 1 flies (A take off, B home, X rec, triggers tilt). Pad 2 runs the gimbal.</td></tr>
      </tbody></table>
+     <h2>Shot library and notes</h2>
+     <div class="lib"><input id="libName" placeholder="Shot name, e.g. Opening reveal, scene 4"><textarea id="libNotes" rows="3" placeholder="Notes: purpose, client asks, safety, permits, timing, frame…"></textarea>
+      <div class="chips"><button id="libSave" class="chip">Save set-up</button><button id="libSheet" class="chip">Shot sheet (print / PDF)</button><button id="libExport" class="chip">Export library</button><label class="chip filebtn">Import<input type="file" id="libImport" accept=".json,application/json" hidden></label></div>
+      <ol id="libList"></ol></div>
      <h2>Rushes · camera report</h2><ol id="takes"><li>No takes yet.</li></ol><button id="cpRush" style="margin-top:8px">Copy camera report (CSV)</button>
     </div>
    </div>
@@ -244,7 +265,7 @@ td:last-child{color:var(--mut)}
 <style>
 #ctl{position:fixed;inset:0;display:flex;flex-direction:column;background:#06080b;touch-action:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #ctlVid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:0}
-#ctlNoVid{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);color:#4d5968;font:600 15px Barlow,sans-serif;text-align:center;width:60%;z-index:0;pointer-events:none}
+#ctlNoVid{position:absolute;left:50%;top:52%;transform:translateX(-50%);color:#4d5968;font:600 15px Barlow,sans-serif;text-align:center;width:60%;z-index:0;pointer-events:none}
 .cbar{position:relative;z-index:1;display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(14,19,26,.85);flex-wrap:wrap}
 .cbar b{font:700 20px "Barlow Condensed",sans-serif;color:var(--acc)}
 #ctlStat{color:var(--mut);font-size:14px}
@@ -270,7 +291,7 @@ td:last-child{color:var(--mut)}
 </style>
 <div id="ctl" hidden>
  <video id="ctlVid" autoplay playsinline muted hidden></video>
- <div id="ctlNoVid">Watch the simulator screen. Live video on the phone works in the version outside Claude.</div>
+ <div id="ctlNoVid">Controller · watch the simulator screen</div>
  <div class="cbar"><b id="ctlRole">Pilot</b><span id="ctlDot" class="pill">Connecting</span><span id="ctlStat"></span><span id="ctlTel"></span><button id="bSwap">Switch seat</button><button id="bFull">Full screen</button></div>
  <div id="ctlAI" hidden>AI is flying · tap Take over</div>
  <div id="ctlCall"></div>
@@ -315,7 +336,7 @@ const LIBS=window.SIM_LIBS||{three:'https://cdnjs.cloudflare.com/ajax/libs/three
 const IN_CLAUDE=!!(window.claude&&window.claude.use)||/claude/i.test(location.hostname);
 const BASE_URL=IN_CLAUDE?ARTIFACT_URL:location.href.split('#')[0];
 const EXB=(window.SIM_LIBS&&window.SIM_LIBS.ex)||'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/';
-const EXTRAS=['shaders/CopyShader.js','shaders/LuminosityHighPassShader.js','postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/ShaderPass.js','postprocessing/UnrealBloomPass.js','objects/Sky.js','objects/Water.js','loaders/GLTFLoader.js','loaders/DRACOLoader.js'];
+const EXTRAS=['shaders/CopyShader.js','shaders/LuminosityHighPassShader.js','postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/ShaderPass.js','postprocessing/UnrealBloomPass.js','objects/Sky.js','objects/Water.js','loaders/GLTFLoader.js','loaders/DRACOLoader.js','utils/BufferGeometryUtils.js'];
 const load=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Could not load '+src));document.head.appendChild(s)});
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 let roomP=null;const getRoom=()=>roomP||(roomP=(async()=>{try{return window.claude?.use?await window.claude.use('room'):null}catch(e){return null}})());
@@ -397,7 +418,6 @@ function startController(code,role){
  $('ctlAI').onclick=()=>cmd(role==='pilot'?'aipilot':'aicam',0);
  $('bFull').onclick=()=>{try{const p=document.documentElement.requestFullscreen?.();p&&p.catch(()=>{})}catch(e){}};
  $('bSwap').onclick=()=>{location.hash='';location.reload()};
- if(!IN_CLAUDE)$('ctlNoVid').textContent='Connecting video…';
  setInterval(()=>{const now=performance.now();if(N&&(touching||now-lastSend>250)){send(role==='pilot'?'pi':'ca',payload());lastSend=now}},50);
  setInterval(()=>{const ok=N&&performance.now()-lastTel<2500;$('ctlDot').classList.toggle('on',!!ok);$('ctlDot').textContent=ok?'Linked':(N?'Waiting':'Offline');
   $('ctlStat').textContent=!N?$('ctlStat').textContent:ok?'Session '+code:'Open the simulator screen, session '+code;
@@ -428,7 +448,8 @@ const ENVS=[
  {id:'desert',name:'Desert highway',tag:'Dunes and a long empty road. Long lenses, speed runs.',ev:14.6},
  {id:'city',name:'City downtown',tag:'Grid streets, towers and a supertall to reveal.',ev:14.2},
  {id:'coast',name:'Coastline',tag:'Beach road, marina towers, open water.',ev:14.6},
- {id:'mountain',name:'Mountain pass',tag:'Hairpins, pines and ridgelines.',ev:14.4}];
+ {id:'mountain',name:'Mountain pass',tag:'Hairpins, pines and ridgelines.',ev:14.4},
+ {id:'real',name:'Real place',tag:'Anywhere on Earth: satellite imagery, real terrain, roads and buildings, real sun.',ev:14.6}];
 const SUBJ=[{id:'sports',name:'Sports car',len:4.5},{id:'suv',name:'Off-road SUV',len:4.8},{id:'chase',name:'Car chase',len:4.5},{id:'convoy',name:'Convoy of three',len:4.8},{id:'boat',name:'Speedboat',env:'coast',len:8},{id:'none',name:'Scenery only',len:40}];
 const TIMES=[{id:'day',name:'Midday',dEV:0},{id:'golden',name:'Golden hour',dEV:-3},{id:'night',name:'Night',dEV:-8.6}];
 const RIGS=[
@@ -462,11 +483,11 @@ const KIN={car:{acc:6.5,dec:8},suv:{acc:4,dec:7},boat:{acc:2.2,dec:3}};
 const MAXWIND={inspire3:12,altax:11,altaxr:11,x8:10,cine:10};
 const TODS={day:12*3600,golden:17*3600+40*60,night:21*3600+15*60};
 
-let S={env:'desert',subj:'sports',speed:80,time:'golden',wind:4,rig:'inspire3',lens:1,iso:800,iris:3,nd:5,frame:'169',grid:true,gsm:1,pilot:'human',camera:'op',shot:0,side:1,pd:18,ph:6,runs:true,rl:450,voice:false};
-let takes=[];
+let S={env:'desert',subj:'sports',speed:80,time:'golden',wind:4,rig:'inspire3',lens:1,iso:800,iris:3,nd:5,frame:'169',grid:true,gsm:1,pilot:'human',camera:'op',shot:0,side:1,pd:18,ph:6,runs:true,rl:450,voice:false,real:{name:'',lat:null,lon:null,date:'',time:'17:30',utc:'',road:0}};
+let takes=[];try{takes=JSON.parse(localStorage.getItem('dsim-takes')||'[]')||[]}catch(e){takes=[]}
 try{const s=JSON.parse(ls.get('dsim2-set')||'null');if(s)S={...S,...s}}catch(e){}
 const H0=window.claude?.hot?.data;if(H0&&H0.S){S={...S,...H0.S};takes=H0.takes||[]}
-if(!(S.shot>=0&&S.shot<8))S.shot=0;
+if(!(S.shot>=0&&S.shot<8))S.shot=0;S.real={name:'',lat:null,lon:null,date:'',time:'17:30',utc:'',road:0,...(S.real||{})};if(S.pilot==='replay')S.pilot='human';if(S.camera==='replay')S.camera='op';
 try{window.claude?.hot?.snapshot?.(()=>({S,takes}))}catch(e){}
 const save=()=>ls.set('dsim2-set',JSON.stringify(S));
 const rig=()=>RIGS.find(d=>d.id===S.rig)||RIGS[0];
@@ -482,6 +503,13 @@ function renderSetup(){
  chips($('oEnv'),ENVS,'env','card',()=>{if(S.subj==='boat'&&S.env!=='coast')S.subj='sports';rebuild();autoExpose(false)});
  chips($('oSubj'),SUBJ,'subj','chip',()=>buildVehicles(),it=>it.env&&it.env!==S.env);
  chips($('oTime'),TIMES,'time','chip',()=>{rebuild();autoExpose(false)});
+ const isReal=S.env==='real';$('oTime').hidden=isReal;$('realBox').hidden=!isReal;
+ if(isReal){if(document.activeElement!==$('rlat')&&S.real.lat!=null)$('rlat').value=S.real.lat;if(document.activeElement!==$('rlon')&&S.real.lon!=null)$('rlon').value=S.real.lon;
+  $('rdate').value=S.real.date||isoToday();$('rtime').value=S.real.time||'17:30';if(document.activeElement!==$('rutc'))$('rutc').value=S.real.utc!==''&&S.real.utc!=null?S.real.utc:(S.real.lon!=null?Math.round(S.real.lon/15):4);
+  $('rsun').textContent=REAL.ready&&REAL.sun?`Sun at ${S.real.time}: ${REAL.sun.el.toFixed(0)}° above the horizon, bearing ${REAL.sun.az.toFixed(0)}° from north.`:'';
+  $('rroads').innerHTML=REAL.ready&&REAL.roads.length?REAL.roads.map((r,i)=>`<button class="chip${i===S.real.road?' sel':''}" data-ri="${i}">${esc(r.name)} · ${(r.len/1000).toFixed(1)} km</button>`).join(''):'<span class="note">'+(REAL.ready?'No mapped roads here: the vehicle drives a straight line.':'Build a place to list its roads.')+'</span>';
+  $('rroads').querySelectorAll('[data-ri]').forEach(b=>b.onclick=()=>{S.real.road=+b.dataset.ri;save();rebuild();renderSetup()});
+  if(IN_CLAUDE)$('rstat').textContent=$('rstat').textContent||'Real places load map data from the internet, which works in the web version of the simulator, not inside Claude.'}
  chips($('oDrone'),RIGS.map(d=>({id:d.id,name:d.name,tag:`${d.cam}. ${d.tag}. ${Math.round(d.vmax*3.6)} km/h, ~${d.flight} min.`})),'rig','card',()=>{const d=rig();S.lens=Math.min(1,d.lens.length-1);if(d.fpv&&S.camera!=='solo')S.camera='solo';if(!d.iso.includes(S.iso))S.iso=d.iso[0]===400?800:d.iso[0];buildDrone();resetDrone();shotDefaults();autoExpose(false);planCheck()});
  const c=rig();
  if(c.zoom){$('oLens').innerHTML=`<button class="chip sel" disabled>Zoom ${c.lens[0]}–${c.lens[1]} mm</button>`}
@@ -494,8 +522,8 @@ function renderSetup(){
  $('bAutoExp').onclick=()=>{autoExpose(false);renderSetup()};
  chips($('oFrame'),[{id:'169',name:'16:9'},{id:'239',name:'2.39:1 scope'},{id:'916',name:'9:16 vertical'},{id:'off',name:'No frame lines'}],'frame','chip');
  chips($('oGsm'),[{id:0,name:'Gimbal tight'},{id:1,name:'Gimbal smooth'},{id:2,name:'Gimbal very smooth'}],'gsm','chip');
- chips($('oPilot'),[{id:'human',name:'You or a phone'},{id:'ai',name:'AI pilot'}],'pilot','chip',()=>{ai.t=0;ai.wait=0});
- chips($('oCamOp'),[{id:'op',name:'Camera operator'},{id:'ai',name:'AI camera operator'},{id:'solo',name:'Pilot runs camera'}],'camera','chip',()=>{G.panW=G.yaw;G.panRel=wrapA(G.yaw-P.yaw)},it=>c.fpv&&it.id!=='solo');
+ chips($('oPilot'),[{id:'human',name:'You or a phone'},{id:'ai',name:'AI pilot'}].concat(REPLAY?[{id:'replay',name:`Re-fly take ${REPLAY.n}`}]:[]),'pilot','chip',()=>{ai.t=0;ai.wait=0});
+ chips($('oCamOp'),[{id:'op',name:'Camera operator'},{id:'ai',name:'AI camera operator'},{id:'solo',name:'Pilot runs camera'}].concat(REPLAY?[{id:'replay',name:`Re-run take ${REPLAY.n} camera`}]:[]),'camera','chip',()=>{G.panW=G.yaw;G.panRel=wrapA(G.yaw-P.yaw)},it=>c.fpv&&it.id!=='solo');
  $('crewNote').textContent=c.fpv?'The cinelifter is a one-person job: the camera is fixed to the frame, so the pilot frames every shot.'
   :`${S.pilot==='ai'?'The AI flies the selected shot and picks its own flight mode. ':''}${S.camera==='op'?'Free mode: the gimbal holds its heading while the aircraft turns.':S.camera==='ai'?'The AI operator frames with lead room, rides the zoom and keeps exposure in range.':'Follow mode: the camera turns with the aircraft. Tilt with the dial or I / K.'}`;
  chips($('oShot'),SHOTS.map((x,i)=>({id:i,name:x.name})),'shot','chip',()=>{shotDefaults();planCheck();ai.t=0});
@@ -505,8 +533,11 @@ function renderSetup(){
  $('pd').value=S.pd;$('pdV').textContent=S.pd+' m';$('ph').value=S.ph;$('phV').textContent=S.ph+' m';$('rl').value=S.rl;$('rlV').textContent=S.rl+' m';
  renderPlan();
  $('spd').value=S.speed;$('spdV').textContent=S.speed+' km/h';$('wind').value=S.wind;$('windV').textContent=S.wind+' m/s';
- $('takes').innerHTML=takes.length?takes.map((t,i)=>`<li${t.circ?' class="circ"':''}><b>T${t.n}</b> ${esc(t.clip)} · ${esc(t.shot)} · TC ${esc(t.tcIn)} · ${t.dur}s · ${esc(t.lens)} T${t.T} ISO ${t.iso} ${t.nd?'ND'+t.nd:''} · <b>${t.score}</b> · ${esc(t.notes)}<button data-ci="${i}">${t.circ?'Circled':'Circle'}</button></li>`).join(''):'<li>No takes yet.</li>';
- $('takes').querySelectorAll('[data-ci]').forEach(b=>b.onclick=()=>{const t=takes[+b.dataset.ci];t.circ=!t.circ;renderSetup()});
+ $('takes').innerHTML=takes.length?takes.map((t,i)=>`<li${t.circ?' class="circ"':''}><b>T${t.n}</b> ${esc(t.clip)} · ${esc(t.shot)} · TC ${esc(t.tcIn)} · ${t.dur}s · ${esc(t.lens)} T${t.T} ISO ${t.iso} ${t.nd?'ND'+t.nd:''} · <b>${t.score}</b> · ${esc(t.notes)}<br><button data-ci="${i}">${t.circ?'Circled':'Circle'}</button>${t.path&&t.path.length?`<button data-rf="${i}">Re-fly this take</button>`:''}<input data-tn="${i}" placeholder="Your notes for this take" value="${esc(t.memo||'')}"></li>`).join(''):'<li>No takes yet.</li>';
+ $('takes').querySelectorAll('[data-ci]').forEach(b=>b.onclick=()=>{const t=takes[+b.dataset.ci];t.circ=!t.circ;saveTakes();renderSetup()});
+ $('takes').querySelectorAll('[data-rf]').forEach(b=>b.onclick=()=>reflyTake(+b.dataset.rf));
+ $('takes').querySelectorAll('[data-tn]').forEach(b=>b.oninput=()=>{takes[+b.dataset.tn].memo=b.value;saveTakes()});
+ renderLib();
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 $('spd').oninput=e=>{S.speed=+e.target.value;$('spdV').textContent=S.speed+' km/h';save();renderPlan()};
@@ -514,8 +545,14 @@ $('wind').oninput=e=>{S.wind=+e.target.value;$('windV').textContent=S.wind+' m/s
 $('pd').oninput=e=>{S.pd=+e.target.value;$('pdV').textContent=S.pd+' m';save();renderPlan()};
 $('ph').oninput=e=>{S.ph=+e.target.value;$('phV').textContent=S.ph+' m';save();renderPlan()};
 $('rl').oninput=e=>{S.rl=+e.target.value;$('rlV').textContent=S.rl+' m';save();renderPlan();if(VEH[0]&&RUN.st!=='action'&&S.runs)VEH[0].s=RUNP.sA};
-$('cpRush').onclick=()=>{const h=['Take','Clip','Shot','TC in','TC out','Duration s','Lens','T-stop','ISO','ND stops','Score','Circled','Notes'],q=v=>'"'+String(v).replace(/"/g,'""')+'"';
- copy([h.join(',')].concat(takes.slice().reverse().map(t=>[t.n,t.clip,t.shot,t.tcIn,t.tcOut,t.dur,t.lens,t.T,t.iso,t.nd,t.score,t.circ?'Y':'',t.notes].map(q).join(','))).join('\n'))};
+$('rgo').onclick=()=>realSearch();$('rq').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();realSearch()}};$('rload').onclick=()=>realLoad();
+const realTime=()=>{S.real.date=$('rdate').value;S.real.time=$('rtime').value||'17:30';S.real.utc=$('rutc').value;save();if(REAL.ready){REAL.timeChanged=false;applyTime();if(REAL.timeChanged)buildVehicles();autoExpose(false);renderPlan();$('rsun').textContent=REAL.sun?`Sun at ${S.real.time}: ${REAL.sun.el.toFixed(0)}° above the horizon, bearing ${REAL.sun.az.toFixed(0)}° from north.`:''}};
+for(const id of['rdate','rtime','rutc'])$(id).onchange=realTime;
+$('libSave').onclick=()=>libSave();$('libSheet').onclick=()=>shotSheet();
+$('libExport').onclick=()=>download('drone-sim-library.json',JSON.stringify({version:1,exported:new Date().toISOString(),shots:LIB,takes},null,1),'application/json');
+$('libImport').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());const sh=Array.isArray(j)?j:j.shots||[];const ids=new Set(LIB.map(x=>x.id));sh.forEach(x=>{if(x&&x.S&&!ids.has(x.id))LIB.push(x)});if(Array.isArray(j.takes)){const seen=new Set(takes.map(t=>t.clip+t.tcIn));j.takes.forEach(t=>{if(t&&!seen.has(t.clip+t.tcIn))takes.push(t)});saveTakes()}saveLib();renderSetup();toast(`Imported ${sh.length} set-ups`)}catch(err){toast('That file is not a simulator library')}e.target.value=''};
+$('cpRush').onclick=()=>{const h=['Take','Clip','Shot','TC in','TC out','Duration s','Lens','T-stop','ISO','ND stops','Score','Circled','Notes','Your notes'],q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+ copy([h.join(',')].concat(takes.slice().reverse().map(t=>[t.n,t.clip,t.shot,t.tcIn,t.tcOut,t.dur,t.lens,t.T,t.iso,t.nd,t.score,t.circ?'Y':'',t.notes,t.memo||''].map(q).join(','))).join('\n'))};
 const setupOpen=()=>$('setup').classList.contains('open');
 const toggleSetup=o=>{$('setup').classList.toggle('open',o??!setupOpen());if(setupOpen())renderSetup()};
 let shownPhones=false;const togglePhones=o=>{$('phones').classList.toggle('open',o??!$('phones').classList.contains('open'));if($('phones').classList.contains('open'))drawQR()};
@@ -552,7 +589,7 @@ async function connectNet(){
  n.on('pi',d=>{if(d&&typeof d==='object')phone.pilot={d:{lx:num(d.lx),ly:num(d.ly),rx:num(d.rx),ry:num(d.ry),tl:num(d.tl)},at:performance.now()}});
  n.on('ca',d=>{if(d&&typeof d==='object'){const was=phone.camera&&performance.now()-phone.camera.at<1500;phone.camera={d:{px:num(d.px),py:num(d.py),z:num(d.z)},at:performance.now()};if(!was&&S.camera==='solo'&&!rig().fpv){S.camera='op';G.panW=G.yaw;toast('Camera operator linked')}}});
  n.on('cmd',d=>{if(!d||typeof d!=='object'||typeof d.c!=='string')return;const id=String(d.id||'');if(id&&seen.has(id))return;seen.add(id);if(seen.size>300)seen.clear();cmd(d.c.slice(0,12),d.v,true)});
- if(n.kind==='peer'){n.onHello=(c,role)=>{if(role!=='pilot'&&role!=='camera')return;try{n.peer.call(c.peer,streamFor(role))}catch(e){}};
+ if(n.kind==='peer'){n.onHello=()=>{};
   $('netNote').textContent=n.err?'Link service problem ('+n.err+'). Try New code.':'Phone link ready. Phones and this screen both need internet.'}
  else $('netNote').textContent='Live link ready. Phones open this page in Claude, signed in with an account that can see it.';
 }
@@ -587,7 +624,7 @@ function init(){
  camChase=new THREE.PerspectiveCamera(60,16/9,.1,3200);camChase.layers.enable(1);
  hemi=new THREE.HemisphereLight(0xffffff,0x444444,.6);scene.add(hemi);
  sun=new THREE.DirectionalLight(0xffffff,1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
- const sc_=sun.shadow.camera;sc_.left=-140;sc_.right=140;sc_.top=140;sc_.bottom=-140;sc_.near=1;sc_.far=900;sun.shadow.bias=-.0006;
+ const sc_=sun.shadow.camera;sc_.left=-140;sc_.right=140;sc_.top=140;sc_.bottom=-140;sc_.near=1;sc_.far=900;sun.shadow.bias=-.0008;sun.shadow.normalBias=.6;
  scene.add(sun,sun.target);
  skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{top:{value:new THREE.Color()},bot:{value:new THREE.Color()},sd:{value:new THREE.Vector3(0,1,0)},sc:{value:new THREE.Color()}},
   vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -601,6 +638,7 @@ function init(){
  P.pos=new THREE.Vector3();P.vel=new THREE.Vector3();P.home=new THREE.Vector3();P.aAct=new THREE.Vector3();P.wEst=new THREE.Vector3();
  addEventListener('resize',resize);resize();
  buildDrone();rebuild();autoExpose(false);renderSetup();nextBrief(true);loadCar();
+ if(S.env==='real'&&S.real.lat!=null&&!IN_CLAUDE){$('rlat').value=S.real.lat;$('rlon').value=S.real.lon;realLoad()}
  $('loading').remove();
  requestAnimationFrame(loop);
 }
@@ -622,13 +660,18 @@ function rawH(env,x,z){
 function makePath(ctrl,N=520,alat=7){
  const cu=new THREE.CatmullRomCurve3(ctrl.map(([x,z])=>new THREE.Vector3(x,0,z)),true,'centripetal');
  const sp=cu.getSpacedPoints(N);sp.pop();
- const p={N,len:cu.getLength(),x:new Float32Array(N),z:new Float32Array(N),y:new Float32Array(N),vl:new Float32Array(N)};
+ const p={N,closed:true,len:cu.getLength(),x:new Float32Array(N),z:new Float32Array(N),y:new Float32Array(N),vl:new Float32Array(N)};
  sp.forEach((v,i)=>{p.x[i]=v.x;p.z[i]=v.z});
  const ds=p.len/N;
  for(let i=0;i<N;i++){const a=(i-1+N)%N,b=(i+1)%N,h1=Math.atan2(p.z[i]-p.z[a],p.x[i]-p.x[a]),h2=Math.atan2(p.z[b]-p.z[i],p.x[b]-p.x[i]);const k=Math.abs(wrapA(h2-h1))/ds;p.vl[i]=k>1e-4?Math.sqrt(alat/k):99}
  for(let pass=0;pass<3;pass++)for(let i=N-1;i>=0;i--){const n=(i+1)%N;p.vl[i]=Math.min(p.vl[i],Math.sqrt(p.vl[n]*p.vl[n]+2*5*ds))}
  return p}
-function pathAt(p,s){s=((s%p.len)+p.len)%p.len;const f=s/p.len*p.N,i=Math.floor(f)%p.N,j=(i+1)%p.N,t=f-Math.floor(f);
+function pathAt(p,s){
+ if(p.closed===false){const ds=p.len/(p.N-1);let ex=0;if(s<0){ex=s;s=0}else if(s>p.len){ex=s-p.len;s=p.len}
+  const f=Math.min(s/ds,p.N-1.0001),i=Math.floor(f),j=i+1,t=f-i;let x=lerp(p.x[i],p.x[j],t),z=lerp(p.z[i],p.z[j],t);
+  if(ex){const a=ex<0?0:p.N-2,b=a+1,dx=p.x[b]-p.x[a],dz=p.z[b]-p.z[a],l=Math.hypot(dx,dz)||1;x+=dx/l*ex;z+=dz/l*ex}
+  return{x,y:lerp(p.y[i],p.y[j],t),z,vl:lerp(p.vl[i],p.vl[j],t)}}
+ s=((s%p.len)+p.len)%p.len;const f=s/p.len*p.N,i=Math.floor(f)%p.N,j=(i+1)%p.N,t=f-Math.floor(f);
  return{x:lerp(p.x[i],p.x[j],t),y:lerp(p.y[i],p.y[j],t),z:lerp(p.z[i],p.z[j],t),vl:lerp(p.vl[i],p.vl[j],t)}}
 function ctrlFor(env){
  const c=[];
@@ -649,7 +692,9 @@ function winTex(night){return canvasTex(128,128,(g,w,h)=>{g.fillStyle=night?'#00
 /* ---- world ---- */
 function disposeGroup(g){g.traverse(o=>{if(o.userData&&o.userData.keep)return;o.geometry&&o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{m.map&&m.map.dispose();m.emissiveMap&&m.emissiveMap.dispose();m.dispose()})}});g.clear()}
 function rebuild(){
- disposeGroup(world);BOXES=[];VEH=[];wake=null;const env=S.env,night=S.time==='night';
+ disposeGroup(world);BOXES=[];VEH=[];wake=null;water=null;
+ if(S.env==='real'&&REAL.ready){buildReal();applyTime();planCheck();buildVehicles();resetDrone();attrib();return}
+ const env=S.env==='real'?'desert':S.env,night=S.time==='night';
  PATH=makePath(ctrlFor(env));BOAT=env==='coast'?makePath([...Array(10)].map((_,i)=>{const a=i/10*Math.PI*2;return[Math.cos(a)*420,190+Math.sin(a)*80]}),520,4):null;
  for(let i=0;i<PATH.N;i++)PATH.y[i]=rawH(env,PATH.x[i],PATH.z[i]);
  const win=env==='desert'?40:env==='mountain'?14:env==='coast'?10:0,tmp=Float32Array.from(PATH.y);
@@ -698,10 +743,11 @@ function rebuild(){
  else{trees(160,()=>[(rnd()-.5)*1300,(rnd()-.5)*1300],'ghaf',nearRoad,16);rocks(rnd,nearRoad);LANDMARK=new THREE.Vector3(0,groundH(0,0)+6,0)}
  wind.dir=rnd()*Math.PI*2;
  sceneEV=ENVS.find(e=>e.id===env).ev+TIMES.find(t=>t.id===S.time).dEV+(env==='city'&&night?1.2:0);
- applyTime();planCheck();buildVehicles();resetDrone();
+ applyTime();planCheck();buildVehicles();resetDrone();attrib();
 }
+function attrib(){const a=$('attrib');if(a)a.textContent=S.env==='real'&&REAL.ready?'Imagery © Esri, Maxar, Earthstar Geographics · Terrain: AWS Terrain Tiles · Map data © OpenStreetMap contributors':''}
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function groundH(x,z){const gx=(x+SIZE/2)/STEP,gz=(z+SIZE/2)/STEP;if(gx<0||gz<0||gx>=SEG||gz>=SEG)return EDGE;
+function groundH(x,z){const gx=(x+SIZE/2)/STEP,gz=(z+SIZE/2)/STEP;if(gx<0||gz<0||gx>=SEG||gz>=SEG)return S.env==='real'&&REAL.ready&&REAL.elevF?sampleElev(REAL.elevF,x,z)-REAL.h0:EDGE;
  const ix=Math.floor(gx),iz=Math.floor(gz),fx=gx-ix,fz=gz-iz,W=SEG+1,a=HG[iz*W+ix],b=HG[iz*W+ix+1],c=HG[(iz+1)*W+ix],d=HG[(iz+1)*W+ix+1];
  return lerp(lerp(a,b,fx),lerp(c,d,fx),fz)}
 const floorAt=(x,z)=>Math.max(groundH(x,z),S.env==='coast'?0:-99);
@@ -801,7 +847,7 @@ function setupPost(){if(!THREE.EffectComposer||!THREE.UnrealBloomPass||!THREE.Sh
 const TOD={day:{sd:[.35,1,.45],sunC:0xfff3df,sunI:1.25,hs:0xbfe3ff,hg:0x8a7a60,hi:.7,top:0x2c78d0,bot:0xbfe0f5,fog:0xc8dff0,fd:.00085,scc:0xfff2cc},
  golden:{sd:[-1,.16,-.45],sunC:0xffb26e,sunI:1.5,hs:0xffcaa0,hg:0x5a4030,hi:.55,top:0x34568c,bot:0xffb47a,fog:0xe9b593,fd:.001,scc:0xffc58a},
  night:{sd:[.4,.55,.2],sunC:0x9db4ff,sunI:.32,hs:0x4a5f8f,hg:0x1a1a24,hi:.6,top:0x020611,bot:0x13203d,fog:0x0b1428,fd:.0013,scc:0x334466}};
-function applyTime(){const t=TOD[S.time];sun.color.set(t.sunC);sun.intensity=t.sunI;hemi.color.set(t.hs);hemi.groundColor.set(t.hg);hemi.intensity=t.hi;
+function applyTime(){const t=S.env==='real'&&REAL.ready?realTOD():TOD[S.time];sun.color.set(t.sunC);sun.intensity=t.sunI;hemi.color.set(t.hs);hemi.groundColor.set(t.hg);hemi.intensity=t.hi;
  hemi.intensity=t.hi*(sky2&&S.time!=='night'?.3:1);
  skyMat.uniforms.top.value.set(t.top);skyMat.uniforms.bot.value.set(t.bot);skyMat.uniforms.sd.value.set(...t.sd).normalize();skyMat.uniforms.sc.value.set(t.scc);scene.fog.color.set(t.fog);scene.fog.density=t.fd;updateEnv()}
 
@@ -880,11 +926,11 @@ function updateVehicles(dt){
    if(S.runs&&v.rs!=='go'){v.v=0;if(v.rs==='hold')v.s=RUNP.sA;v.brake=true}
    else{const here=pathAt(P_,v.s),ahead=pathAt(P_,v.s+Math.max(8,v.v*1.2)),rem=S.runs?RUNP.sB-v.s:1e9;
     const lim=Math.min(top,here.vl,ahead.vl*1.05,Math.sqrt(Math.max(0,2*kin.dec*.8*rem)));
-    v.v=Math.max(0,v.v+clamp(lim-v.v,-kin.dec*dt,kin.acc*dt));v.s+=v.v*dt;v.brake=v.v<prev-.02;if(S.runs&&rem<1.5&&v.v<.5){v.v=0;v.rs='stopped'}}}else{v.v=VEH[0].v;v.s=VEH[0].s;v.brake=VEH[0].brake}
+    v.v=Math.max(0,v.v+clamp(lim-v.v,-kin.dec*dt,kin.acc*dt));v.s+=v.v*dt;if(!S.runs&&P_.closed===false&&v.s>P_.len-6)v.s=6;v.brake=v.v<prev-.02;if(S.runs&&rem<1.5&&v.v<.5){v.v=0;v.rs='stopped'}}}else{v.v=VEH[0].v;v.s=VEH[0].s;v.brake=VEH[0].brake}
   const s=v.s+v.off,a=pathAt(P_,s),b=pathAt(P_,s+3),dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;
   let lat=1.8,y=a.y,bob=0;if(v.kind==='suv'&&S.env==='desert'){lat=Math.sin(s/22)*2.4;bob=Math.abs(Math.sin(s*1.7))*.06}
   if(v.kind==='boat'){y=.15+Math.sin(clock*2.1+i)*.08;lat=0}
-  const nx=-dz/l,nz=dx/l;v.g.position.set(a.x+nx*lat,y+bob+(v.kind==='boat'?0:.22),a.z+nz*lat);
+  const nx=-dz/l,nz=dx/l;v.g.position.set(a.x+nx*lat,y+bob+(v.kind==='boat'?0:S.env==='real'?.08:.22),a.z+nz*lat);
   tmpV.set(b.x+nx*lat,(v.kind==='boat'?y:b.y+.22),b.z+nz*lat);v.g.lookAt(tmpV);
   if(v.kind==='boat'){v.g.rotateX(-.06-Math.min(v.v/40,.06));v.g.rotateZ(Math.sin(clock*1.3)*.03)}
   else if(v.g.userData.body){const c=pathAt(P_,s+8),turn=wrapA(Math.atan2(c.z-b.z,c.x-b.x)-Math.atan2(dz,dx));v.g.userData.body.rotation.z=lerp(v.g.userData.body.rotation.z,clamp(-turn*v.v*.05,-.06,.06),.1);v.g.userData.tl.emissiveIntensity=v.brake?5:1.2}
@@ -954,7 +1000,7 @@ function readInputs(dt){
  if(pp){I.yaw+=pp.lx;I.thr+=pp.ly;I.rol+=pp.rx;I.pit+=pp.ry;I.tilt+=pp.tl}
  if(pc){I.pan+=pc.px;I.tilt+=pc.py;I.zoom+=pc.z}
  for(const k in I)I[k]=expo(clamp(I[k],-1,1));
- if(S.pilot==='ai'&&Math.max(Math.abs(I.pit),Math.abs(I.rol),Math.abs(I.thr))>.6&&P.flying){S.pilot='human';toast('You have control');save()}
+ if(S.pilot!=='human'&&Math.max(Math.abs(I.pit),Math.abs(I.rol),Math.abs(I.thr))>.6&&P.flying){S.pilot='human';toast('You have control');save()}
  return I}
 function cmd(c,v,remote){
  const r=rig();
@@ -967,8 +1013,8 @@ function cmd(c,v,remote){
  else if(c==='view'){view=(view+1)%3}
  else if(c==='grid'){S.grid=!S.grid;save()}
  else if(c==='brief'){nextBrief()}
- else if(c==='ready'){if(RUN.st==='position'&&S.pilot!=='ai'){say('PIC','Ready at first position.');goRun('standby')}else if(RUN.st==='idle'&&!P.flying)toast('Take off first (T)')}
- else if(c==='aipilot'){S.pilot=S.pilot==='ai'?'human':'ai';ai.t=0;ai.wait=0;toast(S.pilot==='ai'?'AI pilot has control':'You have control');save()}
+ else if(c==='ready'){if(RUN.st==='position'&&S.pilot==='human'){say('PIC','Ready at first position.');goRun('standby')}else if(RUN.st==='idle'&&!P.flying)toast('Take off first (T)')}
+ else if(c==='aipilot'){S.pilot=S.pilot==='human'?'ai':'human';ai.t=0;ai.wait=0;toast(S.pilot!=='human'?'AI pilot has control':'You have control');save()}
  else if(c==='aicam'){if(r.fpv){toast('The cinelifter camera is fixed');return}S.camera=S.camera==='ai'?'op':'ai';G.panW=G.yaw;toast(S.camera==='ai'?'AI camera operator on':'Camera operator has control');save()}
  else if(c==='lens'){if(r.zoom)return;if(P.flying){toast('Land to change lenses');return}S.lens=clamp(S.lens+(v>0?1:-1),0,r.lens.length-1);G.f=r.lens[S.lens];toast(lensLbl());save()}
  else if(c==='iris'){S.iris=clamp(S.iris+(v>0?1:-1),0,IRIS.length-1);save()}
@@ -1003,9 +1049,9 @@ const vehPath=()=>S.subj==='boat'&&BOAT?BOAT:PATH;
 let PLAN={track:[],perTake:.15,lensIdx:1,lensF:35,F:null,A:null,B:null,lines:[],dur:0},RUNP={sA:0,sB:600};
 function planCheck(){
  if(!PATH||!D||!P.home)return;
- const VP=vehPath(),ds=VP.len/VP.N;let bi=0,bd=1e18;
+ const VP=vehPath(),ds=VP.closed===false?VP.len/(VP.N-1):VP.len/VP.N;let bi=0,bd=1e18;
  for(let i=0;i<VP.N;i++){const dx=VP.x[i]-P.home.x,dz=VP.z[i]-P.home.z,d=dx*dx+dz*dz;if(d<bd){bd=d;bi=i}}
- const rl=Math.min(S.rl,VP.len*.9);RUNP.sA=bi*ds-Math.min(60,rl*.1);RUNP.sB=RUNP.sA+rl;
+ const rl=Math.min(S.rl,VP.len*.9);RUNP.sA=bi*ds-Math.min(60,rl*.1);RUNP.sB=RUNP.sA+rl;if(VP.closed===false){RUNP.sB=Math.min(RUNP.sB,VP.len-4);RUNP.sA=Math.max(3,Math.min(RUNP.sA,RUNP.sB-Math.min(rl,VP.len-8)))}
  const kin=KIN[vehKind()],top=Math.min(S.speed,S.subj==='boat'?95:999)/3.6,still=S.subj==='none';
  const pp=new THREE.Vector3(),hv=new THREE.Vector3(),o=new THREE.Vector3(),pr=new THREE.Vector3();
  let s=RUNP.sA,v=0,t=0,maxV=0,maxH=0,maxD=0,hits=0,close=0,dsum=0,n=0;const tr=[],dt=.25;
@@ -1042,21 +1088,21 @@ let planTO=0;function renderPlan(){if(!renderer)return;clearTimeout(planTO);plan
 
 /* ---- the 1st AD: runs the take sequence like a real unit ---- */
 const RUN={st:'idle',t:0,take:0,clip:0,swap:0,batN:1,f:{}};
-function goRun(st){RUN.st=st;RUN.t=0;RUN.f={}}
-const aiCamOn=()=>!D.fpv&&(S.camera==='ai'||(S.camera==='solo'&&S.pilot==='ai'));
-const firstDist=()=>{if(!AT)return 99;placeShot(0,subj.p,subj.h,AT);safeTarget(AT);return AT.distanceTo(P.pos)};
-function statusText(){const ai_=S.pilot==='ai';
+function goRun(st){RUN.st=st;RUN.t=0;RUN.f={};if(st==='roll'||st==='idle')RUN.actAt=null}
+const aiCamOn=()=>!D.fpv&&(S.camera==='ai'||S.camera==='replay'||(S.camera==='solo'&&S.pilot!=='human'));
+const firstDist=()=>{if(!AT)return 99;if(S.pilot==='replay'&&REPLAY&&REPLAY.path.length){const s=sampleAt(REPLAY.path,0);AT.set(s[1],s[2],s[3])}else{placeShot(0,subj.p,subj.h,AT);safeTarget(AT)}return AT.distanceTo(P.pos)};
+function statusText(){const ai_=S.pilot!=='human';
  if(!S.runs)return rec?'ROLLING':'LOOP';
  return{idle:P.flying?'AIRBORNE':ai_?'PRE-FLIGHT':'TAKE OFF (T)',position:ai_?'TO FIRST POSITION':'FIRST POSITION · SPACE WHEN READY',standby:'STAND BY',roll:rec?'ROLLING':'ROLL CAMERA (R)',speed:'ROLLING',action:'ACTION',tail:'CUT',reset:'BACK TO ONE',swap:'BATTERY SWAP'}[RUN.st]||''}
 function director(dt){
  if(!S.runs)return;RUN.t+=dt;const L=VEH[0],F=RUN.f;
  if(RUN.st==='idle'){
   if(aiCamOn()&&!P.flying&&!D.zoom&&!F.lens&&S.lens!==PLAN.lensIdx){F.lens=1;S.lens=PLAN.lensIdx;G.f=D.lens[S.lens];say('CAM',`Going on the ${lensLbl()} for this set-up.`)}
-  if(!F.brief&&RUN.t>.5&&!P.flying&&!setupOpen()){F.brief=1;say('AD',`Set-up: ${shotName()}, ${S.pd} m off, ${S.ph} m up. ${S.pilot==='ai'?'':'Pilot, launch when ready.'}`)}
-  if(P.flying&&!P.auto){goRun('position');if(S.pilot!=='ai')say('AD','Take it to first position, F on the map. Call ready.')}}
+  if(!F.brief&&RUN.t>.5&&!P.flying&&!setupOpen()){F.brief=1;say('AD',`Set-up: ${shotName()}, ${S.pd} m off, ${S.ph} m up. ${S.pilot!=='human'?'':'Pilot, launch when ready.'}`)}
+  if(P.flying&&!P.auto){goRun('position');if(S.pilot==='human')say('AD','Take it to first position, F on the map. Call ready.')}}
  else if(RUN.st==='position'){
   if(!P.flying){goRun('idle');return}
-  if(S.pilot==='ai'&&RUN.t>2&&firstDist()<4&&P.vel.length()<1.2){say('PIC',`First position, holding at ${Math.round(P.alt)} metres.`);goRun('standby')}}
+  if(S.pilot!=='human'&&RUN.t>2&&firstDist()<4&&P.vel.length()<1.2){say('PIC',`First position, holding at ${Math.round(P.alt)} metres.`);goRun('standby')}}
  else if(RUN.st==='standby'){
   if(!F.c){F.c=1;if(aiCamOn()){autoExpose(true);say('CAM',`Framed up. ${lensLbl()}, T${IRIS[S.iris]}, ISO ${S.iso}${S.nd?', ND '+S.nd:''}. Exposure ${expErr>=0?'+':''}${expErr.toFixed(1)}.`)}}
   if(RUN.t>2.6){say('AD',`Stand by. Take ${RUN.take+1}. Roll camera.`);goRun('roll')}}
@@ -1064,7 +1110,7 @@ function director(dt){
   if(aiCamOn()&&!rec&&RUN.t>.7)startRec();
   if(rec){say('CAM',`Rolling. ${clipName()}.`);goRun('speed')}else if(RUN.t>9&&!F.nag){F.nag=1;say('AD','Camera, we need you rolling.')}}
  else if(RUN.st==='speed'){
-  if(RUN.t>1.6){RUN.take++;say('AD','And… action vehicle!');if(L){L.rs='go';setTimeout(()=>say('VEH','Car one moving.'),500)}say('PIC','Moving.');ai.t=0;goRun('action')}}
+  if(RUN.t>1.6){RUN.take++;RUN.actAt=clock;say('AD','And… action vehicle!');if(L){L.rs='go';setTimeout(()=>say('VEH','Car one moving.'),500)}say('PIC','Moving.');ai.t=0;goRun('action')}}
  else if(RUN.st==='action'){
   if(!P.flying){say('AD','Cut, cut! Aircraft down.');if(rec)stopRec('Aborted, aircraft down');goRun('reset');return}
   if(L&&L.rs==='go'&&!F.speed&&L.v*3.6>=S.speed*.92){F.speed=1;say('VEH','At speed.')}
@@ -1073,7 +1119,7 @@ function director(dt){
  else if(RUN.st==='reset'){
   if(rec&&RUN.t>5)stopRec();
   if(RUN.t>3&&L&&L.rs!=='hold'){L.rs='hold';L.s=RUNP.sA;say('VEH','Car one back at one.')}
-  if(RUN.t>4.5){if(P.flying&&P.bat<PLAN.perTake+.3){say('PIC',`Battery ${Math.round(P.bat*100)}%. Not enough for another take, landing for a swap.`);if(S.pilot==='ai')cmd('rth');goRun('swap')}
+  if(RUN.t>4.5){if(P.flying&&P.bat<PLAN.perTake+.3){say('PIC',`Battery ${Math.round(P.bat*100)}%. Not enough for another take, landing for a swap.`);if(S.pilot!=='human')cmd('rth');goRun('swap')}
    else goRun(P.flying?'position':'idle')}}
  else if(RUN.st==='swap'){
   if(!P.flying&&!P.crash){RUN.swap+=dt;if(!F.down){F.down=1;say('PIC',D.id==='inspire3'?'Down safe. Hot-swapping the TB51s.':'Down safe. Changing batteries.')}
@@ -1084,14 +1130,14 @@ function director(dt){
 const clipName=()=>`A${String(RUN.batN).padStart(3,'0')}C${String(RUN.clip).padStart(3,'0')}`;
 const tc=t=>{const f=Math.floor(t*25),p=n=>String(n).padStart(2,'0');return`${p(Math.floor(f/90000)%24)}:${p(Math.floor(f/1500)%60)}:${p(Math.floor(f/25)%60)}:${p(f%25)}`};
 const todTC=()=>tc(TODS[S.time]+clock);
-function startRec(){if(rec)return;rec=true;recT=0;RUN.clip++;sc={inF:0,comp:0,jerk:0,exp:0,expS:0,t:0,lw:G.yaw,lt:G.tilt,lwv:0,ltv:0,shake:0,tcIn:todTC(),clip:clipName()}}
+function startRec(){if(rec)return;rec=true;recT=0;RUN.clip++;sc={inF:0,comp:0,jerk:0,exp:0,expS:0,t:0,lw:G.yaw,lt:G.tilt,lwv:0,ltv:0,shake:0,tcIn:todTC(),clip:clipName(),path:[],pt:0}}
 function stopRec(why){if(!rec)return;rec=false;if(recT<1.5){toast('Take too short to log');return}
  const T=sc.t||1,inF=sc.inF/T,score=Math.round(100*(.5*inF+.2*sc.comp/T+.15*Math.max(0,1-sc.jerk/T)+.15*sc.exp/T)),N=[];
  if(why)N.push(why);if(inF<.95)N.push(`Subject out of frame ${Math.round((1-inF)*100)}%`);
  const ev=sc.expS/T;if(Math.abs(ev)>.7)N.push(`${ev>0?'Over':'Under'} ~${Math.abs(ev).toFixed(1)} stops`);
  if(sc.jerk/T>.25)N.push('Bumpy operating');if(sc.comp/T<.45&&inF>.5)N.push('Loose composition');if(sc.shake/T>.4)N.push('Wind buffet visible');
  const n=(takes[0]?.n||0)+1;
- takes.unshift({n,clip:sc.clip,shot:shotName(),tcIn:sc.tcIn,tcOut:todTC(),dur:recT.toFixed(1),lens:lensLbl(),T:IRIS[S.iris],iso:S.iso,nd:S.nd,score,notes:N.join('; ')||'Clean',circ:score>=85});takes=takes.slice(0,40);
+ takes.unshift({n,clip:sc.clip,shot:shotName(),tcIn:sc.tcIn,tcOut:todTC(),dur:recT.toFixed(1),lens:lensLbl(),T:IRIS[S.iris],iso:S.iso,nd:S.nd,score,notes:N.join('; ')||'Clean',circ:score>=85,path:sc.path,snap:{env:S.env,real:{...S.real},shot:S.shot,pd:S.pd,ph:S.ph,side:S.side,rl:S.rl,speed:S.speed,subj:S.subj,rig:S.rig,lens:S.lens,iso:S.iso,iris:S.iris,nd:S.nd,runs:S.runs},place:placeLabel()});takes=takes.slice(0,40);saveTakes();
  toast(`Take ${n} · ${sc.clip} · score ${score} · ${N.join('; ')||'clean'}`);if(setupOpen())renderSetup()}
 const lensLbl=()=>{const r=rig();return r.zoom?'Angénieux '+Math.round(G.f)+' mm':(r.lp||'')+r.lens[S.lens]+' mm'};
 let tt=0;const toast=m=>{const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3200)};
@@ -1112,6 +1158,9 @@ function aiPilot(dt,I){
  const act=S.runs?(RUN.st==='action'||RUN.st==='tail'):true;if(act)ai.t+=dt;
  const sid=SHOTS[S.shot].id,t=S.runs?(act?ai.t:0):(['reveal','flyover','pullback'].includes(sid)?ai.t%20:ai.t);
  const g=placeShot(t,subj.p,subj.h,AT);safeTarget(AT);
+ const dx=subj.p.x-P.pos.x,dz_=subj.p.z-P.pos.z,yd=!g.travel&&Math.hypot(dx,dz_)>3?Math.atan2(-dx,-dz_):Math.atan2(-subj.h.x,-subj.h.z);
+ flyTo(dt,I,act,yd)}
+function flyTo(dt,I,act,yd){
  if(!AIV.ok||AT.distanceTo(AP)>25){AP.copy(AT);AIV.ok=true}
  const k1=1-Math.exp(-dt/.35);AIV.fx=lerp(AIV.fx,(AT.x-AP.x)/dt,k1);AIV.fy=lerp(AIV.fy,(AT.y-AP.y)/dt,k1);AIV.fz=lerp(AIV.fz,(AT.z-AP.z)/dt,k1);AP.copy(AT);
  const ex=AT.x-P.pos.x,ey=AT.y-P.pos.y,ez=AT.z-P.pos.z,eh=Math.hypot(ex,ez),kp=eh>30?.3:.6;
@@ -1123,9 +1172,182 @@ function aiPilot(dt,I){
  const k=1-Math.exp(-dt/.45);AIV.x=lerp(AIV.x,vx,k);AIV.z=lerp(AIV.z,vz,k);AIV.y=lerp(AIV.y,vy,k);
  I.pit=clamp((AIV.x*fwd.x+AIV.z*fwd.z)/vm,-1,1);I.rol=clamp((AIV.x*rgt.x+AIV.z*rgt.z)/vm,-1,1);
  I.thr=clamp(AIV.y/((AIV.y>0?D.up:D.dn)*(.4+.6*md.k)),-1,1);
- const dx=subj.p.x-P.pos.x,dz_=subj.p.z-P.pos.z,yd=!g.travel&&Math.hypot(dx,dz_)>3?Math.atan2(-dx,-dz_):Math.atan2(-subj.h.x,-subj.h.z);
- I.yaw=clamp(-wrapA(yd-P.yaw)*1.2/(D.yaw*D2R*md.yk),-1,1);
-}
+ I.yaw=clamp(-wrapA(yd-P.yaw)*1.2/(D.yaw*D2R*md.yk),-1,1)}
+/* ---- real places: satellite imagery, real terrain, OpenStreetMap roads and buildings, real sun ---- */
+const REAL={ready:false,busy:false,lat:0,lon:0,h0:0,img:null,imgFar:null,elevN:null,elevF:null,roads:[],bldg:[],sun:null,timeChanged:false,note:''};
+const M_LAT=110540,mLon=lat=>111320*Math.cos(lat*D2R);
+const toLocal=(lat,lon)=>[(lon-REAL.lon)*mLon(REAL.lat),-(lat-REAL.lat)*M_LAT];
+const toLL=(x,z)=>[REAL.lat-z/M_LAT,REAL.lon+x/mLon(REAL.lat)];
+const lon2t=(lon,z)=>(lon+180)/360*2**z,lat2t=(lat,z)=>{const r=lat*D2R;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z};
+const loadImg=url=>new Promise((res,rej)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=()=>rej(new Error(url));im.src=url});
+const ESRI=(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+const TERR=(z,x,y)=>`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+async function mosaic(z,half,px,urlFn,smooth){
+ const[latN,lonW]=toLL(-half,-half),[latS,lonE]=toLL(half,half),x0=lon2t(lonW,z),x1=lon2t(lonE,z),y0=lat2t(latN,z),y1=lat2t(latS,z);
+ const c=document.createElement('canvas');c.width=c.height=px;const g=c.getContext('2d');g.imageSmoothingEnabled=!!smooth;const sx=px/(x1-x0),sy=px/(y1-y0),jobs=[];let ok=0;
+ for(let ty=Math.floor(y0);ty<=Math.floor(y1);ty++)for(let tx=Math.floor(x0);tx<=Math.floor(x1);tx++)
+  jobs.push(loadImg(urlFn(z,tx,ty)).then(im=>{g.drawImage(im,Math.floor((tx-x0)*sx),Math.floor((ty-y0)*sy),Math.ceil(sx)+1,Math.ceil(sy)+1);ok++}).catch(()=>{}));
+ await Promise.all(jobs);c.ok=ok;c.total=jobs.length;return c}
+async function elevGrid(z,half,px){const c=await mosaic(z,half,px,TERR,false),d=c.getContext('2d').getImageData(0,0,px,px).data,h=new Float32Array(px*px);
+ for(let i=0;i<px*px;i++)h[i]=d[i*4+3]?Math.max(0,d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768):NaN;return{px,half,h,ok:c.ok}}
+function blurElev(E,n){const P=E.px;let a=E.h;for(let k=0;k<n;k++){const b=new Float32Array(P*P);for(let y=0;y<P;y++)for(let x=0;x<P;x++){let s=0,c=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=P||Y>=P)continue;const v=a[Y*P+X];if(Number.isFinite(v)){s+=v;c++}}b[y*P+x]=c?s/c:NaN}a=b}E.h=a;return E}
+function sampleElev(E,x,z){const P=E.px,u=clamp((x/E.half*.5+.5)*(P-1),0,P-1.001),v=clamp((z/E.half*.5+.5)*(P-1),0,P-1.001),i=Math.floor(u),j=Math.floor(v),fu=u-i,fv=v-j,H=E.h;
+ const r=lerp(lerp(H[j*P+i],H[j*P+i+1],fu),lerp(H[(j+1)*P+i],H[(j+1)*P+i+1],fu),fv);return Number.isFinite(r)?r:REAL.h0}
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+async function overpass(q){for(const u of OVERPASS){try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(r.ok)return await r.json()}catch(e){}}throw new Error('OpenStreetMap servers are busy')}
+const HWN={motorway:'Motorway',trunk:'Highway',primary:'Main road',secondary:'Road',tertiary:'Road',unclassified:'Road',residential:'Street',track:'Track',service:'Service road',motorway_link:'Slip road',trunk_link:'Slip road',primary_link:'Slip road'};
+function bHeight(t){const h=parseFloat(t.height);if(h>0)return Math.min(h,450);const l=parseFloat(t['building:levels']);if(l>0)return l*3.2+1;return{house:7,detached:7,residential:9,apartments:16,commercial:14,office:20,retail:7,industrial:9,warehouse:10,hotel:24,garage:3,shed:3}[t.building]||8}
+function chaikin(p,n){for(let k=0;k<n;k++){const o=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];o.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}o.push(p[p.length-1]);p=o}return p}
+function processOSM(j){
+ const raw=[];REAL.bldg=[];
+ for(const el of j.elements||[]){if(el.type!=='way'||!el.geometry||!el.tags)continue;const pts=el.geometry.map(g=>toLocal(g.lat,g.lon));
+  if(el.tags.building){if(pts.length>3&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1])pts.pop();if(pts.length>2)REAL.bldg.push({pts,h:bHeight(el.tags)})}
+  else if(el.tags.highway&&HWN[el.tags.highway])raw.push({key:(el.tags.name||el.tags.ref||'')+'|'+(el.tags.name||el.tags.ref?'':el.tags.highway),name:el.tags.name||el.tags.ref||'',hw:el.tags.highway,ids:el.nodes.slice(),pts,alive:true})}
+ const byEnd=new Map(),put=(id,s)=>{let a=byEnd.get(id);if(!a)byEnd.set(id,a=[]);a.push(s)};raw.forEach(s=>{put(s.ids[0],s);put(s.ids[s.ids.length-1],s)});
+ for(const a of raw){if(!a.alive)continue;let grown=true;while(grown){grown=false;
+  for(const tail of[true,false]){const id=tail?a.ids[a.ids.length-1]:a.ids[0];const b=(byEnd.get(id)||[]).find(b=>b!==a&&b.alive&&b.key===a.key);if(!b)continue;
+   let bi=b.ids,bp=b.pts;if(tail){if(bi[0]!==id){bi=bi.slice().reverse();bp=bp.slice().reverse()}a.ids=a.ids.concat(bi.slice(1));a.pts=a.pts.concat(bp.slice(1))}
+   else{if(bi[bi.length-1]!==id){bi=bi.slice().reverse();bp=bp.slice().reverse()}a.ids=bi.slice(0,-1).concat(a.ids);a.pts=bp.slice(0,-1).concat(a.pts)}
+   b.alive=false;put(a.ids[0],a);put(a.ids[a.ids.length-1],a);grown=true}}}
+ const lim=770,roads=[];
+ for(const a of raw){if(!a.alive)continue;let best=[],cur=[];for(const p of a.pts){if(Math.abs(p[0])<lim&&Math.abs(p[1])<lim)cur.push(p);else{if(cur.length>best.length)best=cur;cur=[]}}if(cur.length>best.length)best=cur;
+  if(best.length<2)continue;let len=0;for(let i=1;i<best.length;i++)len+=Math.hypot(best[i][0]-best[i-1][0],best[i][1]-best[i-1][1]);if(len<220)continue;
+  roads.push({name:a.name||HWN[a.hw],hw:a.hw,len,pts:chaikin(best,2)})}
+ const rank={motorway:6,trunk:6,primary:5,secondary:4,tertiary:3,unclassified:2,track:2,residential:1,service:0};
+ roads.sort((a,b)=>(b.len*(1+.25*(rank[b.hw]||0)))-(a.len*(1+.25*(rank[a.hw]||0))));REAL.roads=roads.slice(0,10)}
+async function realLoad(){
+ const lat=parseFloat($('rlat').value),lon=parseFloat($('rlon').value);
+ if(!(Math.abs(lat)<=84&&Math.abs(lon)<=180)){$('rstat').textContent='Pick a place from the search, or type a latitude and longitude.';return}
+ if(REAL.busy)return;REAL.busy=true;REAL.ready=false;REAL.lat=lat;REAL.lon=lon;S.real.lat=lat;S.real.lon=lon;save();
+ const st=t=>{$('rstat').textContent=t;$('loading')&&($('loading').textContent=t)};st('Loading satellite imagery, terrain, roads and buildings… (10–30 s)');$('rload').disabled=true;
+ try{
+  const[S_,W_]=toLL(820,-820),[N_,E_]=toLL(-820,820),bb=`${S_.toFixed(6)},${W_.toFixed(6)},${N_.toFixed(6)},${E_.toFixed(6)}`;
+  const q=`[out:json][timeout:40];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|track|service|motorway_link|trunk_link|primary_link)$"](${bb});way["building"](${bb}););out geom 8000;`;
+  const[img,imgFar,eN,eF,osm]=await Promise.all([mosaic(17,800,4096,ESRI,true),mosaic(14,3200,2048,ESRI,true),elevGrid(14,800,512),elevGrid(11,3200,256),overpass(q).catch(e=>({err:e.message}))]);
+  if(!img.ok){throw new Error('Satellite imagery did not load. Check the internet connection.')}
+  REAL.img=img;REAL.imgFar=imgFar;REAL.elevN=blurElev(eN,2);REAL.elevF=blurElev(eF,1);REAL.h0=0;const c0=sampleElev(REAL.elevN,0,0);REAL.h0=Number.isFinite(c0)?c0:0;
+  if(osm.err){REAL.roads=[];REAL.bldg=[];REAL.note='Map data: '+osm.err+'. Flying over imagery only; the vehicle uses a straight line.'}else{processOSM(osm);REAL.note=`${REAL.roads.length} roads and ${REAL.bldg.length} buildings from OpenStreetMap.`}
+  S.real.road=clamp(S.real.road|0,0,Math.max(0,REAL.roads.length-1));
+  REAL.ready=true;S.env='real';save();rebuild();autoExpose(false);
+  st(`Built ${S.real.name||'this place'} · ground ${Math.round(REAL.h0)} m above sea level. ${REAL.note}`);
+ }catch(e){st('Could not build this place: '+e.message)}
+ REAL.busy=false;$('rload').disabled=false;renderSetup()}
+async function realSearch(){
+ const q=$('rq').value.trim();if(!q)return;$('rstat').textContent='Searching…';
+ try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&q='+encodeURIComponent(q));const j=await r.json();
+  if(!j.length){$('rstat').textContent='No matches. Try a road name with the city, or paste coordinates.';$('rres').innerHTML='';return}
+  $('rres').innerHTML=j.map((x,i)=>`<button class="chip" data-i="${i}">${esc(String(x.display_name).split(',').slice(0,3).join(','))}</button>`).join('');
+  $('rres').querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=j[+b.dataset.i];$('rlat').value=(+x.lat).toFixed(6);$('rlon').value=(+x.lon).toFixed(6);S.real.name=String(x.display_name).split(',').slice(0,2).join(',');$('rutc').value=Math.round(+x.lon/15);S.real.utc=$('rutc').value;save();$('rstat').textContent='Selected '+S.real.name+'. Press Build this place.'});
+  $('rstat').textContent='Pick the right match.'}catch(e){$('rstat').textContent='Search is unavailable here: '+e.message}}
+function buildReal(){
+ EDGE=0;const geo=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,n=pos.count;HG=new Float32Array(n);
+ for(let i=0;i<n;i++){const h=sampleElev(REAL.elevN,pos.getX(i),pos.getZ(i))-REAL.h0;HG[i]=h;pos.setY(i,h)}geo.computeVertexNormals();
+ const tex=new THREE.CanvasTexture(REAL.img);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const terr=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,roughness:.96,metalness:0,envMapIntensity:.45}));terr.receiveShadow=true;world.add(terr);
+ const fg=new THREE.PlaneGeometry(6400,6400,128,128);fg.rotateX(-Math.PI/2);const fp=fg.attributes.position;
+ for(let i=0;i<fp.count;i++){const x=fp.getX(i),z=fp.getZ(i),inside=Math.max(Math.abs(x),Math.abs(z))<805;fp.setY(i,sampleElev(REAL.elevF,x,z)-REAL.h0-(inside?3:.3))}fg.computeVertexNormals();
+ const ft=new THREE.CanvasTexture(REAL.imgFar);ft.encoding=THREE.sRGBEncoding;world.add(new THREE.Mesh(fg,new THREE.MeshStandardMaterial({map:ft,roughness:1,envMapIntensity:.4})));
+ const rd=REAL.roads[S.real.road];PATH=makePathFromPts(rd?rd.pts:[[-700,0],[700,0]],false);BOAT=null;
+ for(let i=0;i<PATH.N;i++)PATH.y[i]=groundH(PATH.x[i],PATH.z[i]);
+ const tmp=Float32Array.from(PATH.y);for(let i=0;i<PATH.N;i++){let s=0,c=0;for(let k=-4;k<=4;k++){const j=i+k;if(j<0||j>=PATH.N)continue;s+=tmp[j];c++}PATH.y[i]=Math.max(s/c,tmp[i]-.3)}
+ buildOSMBuildings();
+ let bi=0,bd=1e18;for(let i=0;i<PATH.N;i++){const d=PATH.x[i]**2+PATH.z[i]**2;if(d<bd){bd=d;bi=i}}
+ const j=Math.min(bi+1,PATH.N-1),i0=j-1,tx=PATH.x[j]-PATH.x[i0],tz=PATH.z[j]-PATH.z[i0],tl=Math.hypot(tx,tz)||1,blocked=(x,z)=>BOXES.some(b=>x>b[0]-3&&x<b[1]+3&&z>b[2]-3&&z<b[3]+3);
+ let hx=PATH.x[bi],hz=PATH.z[bi];for(const off of[18,-18,10,-10,5]){const x=PATH.x[bi]-tz/tl*off,z=PATH.z[bi]+tx/tl*off;if(!blocked(x,z)){hx=x;hz=z;break}}
+ P.home.set(hx,groundH(hx,hz),hz);P.homeYaw=Math.atan2(-(PATH.x[bi]-hx),-(PATH.z[bi]-hz));
+ const pad=new THREE.Mesh(new THREE.CircleGeometry(1.7,32).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xff5a1f,polygonOffset:true,polygonOffsetFactor:-3}));pad.position.copy(P.home).y+=.08;world.add(pad);
+ LANDMARK=new THREE.Vector3(0,groundH(0,0)+10,0);wind.dir=1.1}
+function buildOSMBuildings(){
+ const geos=[];for(const b of REAL.bldg){if(geos.length>3500)break;const pts=b.pts;let cx=0,cz=0;for(const[x,z]of pts){cx+=x;cz+=z}cx/=pts.length;cz/=pts.length;if(Math.abs(cx)>790||Math.abs(cz)>790)continue;
+  let base=1e9,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const[x,z]of pts){base=Math.min(base,groundH(x,z));x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)}
+  if(x1-x0>400||z1-z0>400)continue;
+  try{const g=new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z))),{depth:b.h,bevelEnabled:false,curveSegments:1});g.rotateX(-Math.PI/2);g.translate(0,base-.3,0);g.deleteAttribute('uv');geos.push(g);BOXES.push([x0-1,x1+1,z0-1,z1+1,base+b.h+1])}catch(e){}}
+ if(!geos.length)return;const mat=new THREE.MeshStandardMaterial({color:0xd9d3c7,roughness:.82,metalness:.04,envMapIntensity:.6});
+ const U=THREE.BufferGeometryUtils;if(U&&U.mergeBufferGeometries){for(let k=0;k<geos.length;k+=600){const m=U.mergeBufferGeometries(geos.slice(k,k+600),false);if(m){const me=new THREE.Mesh(m,mat);me.castShadow=me.receiveShadow=true;world.add(me)}}geos.forEach(g=>g.dispose())}
+ else geos.forEach(g=>{const me=new THREE.Mesh(g,mat);me.castShadow=true;world.add(me)})}
+function makePathFromPts(pts,closed,alat=7){
+ const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));const L=cum[cum.length-1]||1;
+ const N=Math.max(24,Math.min(1600,Math.round(L/2.5))),p={N,len:L,closed,x:new Float32Array(N),z:new Float32Array(N),y:new Float32Array(N),vl:new Float32Array(N)};
+ let k=0;for(let i=0;i<N;i++){const s=i/(N-1)*L;while(k<cum.length-2&&cum[k+1]<s)k++;const t=clamp((s-cum[k])/((cum[k+1]-cum[k])||1),0,1);p.x[i]=lerp(pts[k][0],pts[k+1][0],t);p.z[i]=lerp(pts[k][1],pts[k+1][1],t)}
+ const ds=L/(N-1);for(let i=0;i<N;i++){const a=Math.max(i-2,0),b=Math.min(i+2,N-1),m=Math.min(Math.max(i,1),N-2);if(b-a<2){p.vl[i]=99;continue}
+  const h1=Math.atan2(p.z[m]-p.z[a],p.x[m]-p.x[a]),h2=Math.atan2(p.z[b]-p.z[m],p.x[b]-p.x[m]),kk=Math.abs(wrapA(h2-h1))/(ds*(b-a)/2);p.vl[i]=kk>1e-4?Math.sqrt(alat/kk):99}
+ for(let pass=0;pass<2;pass++)for(let i=N-2;i>=0;i--)p.vl[i]=Math.min(p.vl[i],Math.sqrt(p.vl[i+1]**2+2*5*ds));
+ return p}
+/* sun position for a real date, time and place */
+const isoToday=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function sunPos(ms,lat,lon){const d=ms/86400000-10957.5,g=(357.529+.98560028*d)*D2R,q=280.459+.98564736*d,L=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*D2R,e=(23.439-.00000036*d)*D2R;
+ const ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),dec=Math.asin(Math.sin(e)*Math.sin(L)),gmst=((18.697374558+24.06570982441908*d)%24+24)%24,ha=(gmst*15+lon)*D2R-ra,la=lat*D2R;
+ return{el:Math.asin(Math.sin(la)*Math.sin(dec)+Math.cos(la)*Math.cos(dec)*Math.cos(ha)),az:Math.atan2(-Math.sin(ha),Math.tan(dec)*Math.cos(la)-Math.sin(la)*Math.cos(ha))}}
+function realSun(){const r=S.real,[Y,M,Dd]=(r.date||isoToday()).split('-').map(Number),[hh,mm]=(r.time||'17:30').split(':').map(Number),utc=(r.utc!==''&&r.utc!=null&&Number.isFinite(+r.utc))?+r.utc:Math.round(REAL.lon/15);
+ return sunPos(Date.UTC(Y,M-1,Dd,hh,mm)-utc*3600000,REAL.lat,REAL.lon)}
+const TODCOL=['sunC','hs','hg','top','bot','fog','scc'];
+function blendTOD(a,b,t){const o={};for(const k in a){if(k==='sd')o.sd=a.sd.map((x,i)=>lerp(x,b.sd[i],t));else if(TODCOL.includes(k))o[k]=new THREE.Color(a[k]).lerp(new THREE.Color(b[k]),t).getHex();else o[k]=lerp(a[k],b[k],t)}return o}
+function realTOD(){const s=realSun(),el=s.el/D2R;REAL.sun={el,az:((s.az/D2R)+360)%360};
+ const t=el<-6?{...TOD.night}:el<2?blendTOD(TOD.night,TOD.golden,(el+6)/8):el<25?blendTOD(TOD.golden,TOD.day,(el-2)/23):{...TOD.day};
+ const ce=Math.cos(s.el);t.sd=[Math.sin(s.az)*ce,Math.max(Math.sin(s.el),.04),-Math.cos(s.az)*ce];
+ sceneEV=el<-6?5.5:el<2?lerp(5.5,11.6,(el+6)/8):el<25?lerp(11.6,14.6,(el-2)/23):14.6;
+ const nt=el<-3?'night':el<12?'golden':'day';if(nt!==S.time){S.time=nt;REAL.timeChanged=true}return t}
+/* ---- shot library, notes, printable shot sheet, take paths and re-fly ---- */
+let LIB=[];try{LIB=JSON.parse(ls.get('dsim-lib')||'[]')}catch(e){LIB=[]}
+const saveLib=()=>ls.set('dsim-lib',JSON.stringify(LIB));
+const saveTakes=()=>{try{localStorage.setItem('dsim-takes',JSON.stringify(takes))}catch(e){try{localStorage.setItem('dsim-takes',JSON.stringify(takes.map(t=>({...t,path:undefined}))))}catch(_){}}};
+const placeLabel=()=>S.env==='real'?(S.real.name||'Real place')+` (${(+S.real.lat).toFixed(5)}, ${(+S.real.lon).toFixed(5)})`:ENVS.find(e=>e.id===S.env).name;
+function snapS(){return JSON.parse(JSON.stringify(S))}
+function libSave(){const name=$('libName').value.trim()||`${shotName()} · ${S.env==='real'?(S.real.name||'Real place'):ENVS.find(e=>e.id===S.env).name}`;
+ LIB.unshift({id:Date.now(),name,notes:$('libNotes').value,when:new Date().toISOString(),S:snapS(),plan:PLAN.lines.map(l=>(l.w?'⚠ ':'')+l.t)});saveLib();$('libName').value='';toast('Set-up saved: '+name);renderLib()}
+async function libLoad(i){const e=LIB[i];if(!e)return;S={...S,...e.S,real:{...S.real,...(e.S.real||{})}};save();$('libName').value=e.name;$('libNotes').value=e.notes||'';
+ buildDrone();if(S.env==='real'&&S.real.lat!=null){renderSetup();$('rlat').value=S.real.lat;$('rlon').value=S.real.lon;await realLoad()}else{rebuild()}G.f=D.zoom?G.f:D.lens[S.lens];planCheck();renderSetup();toast('Loaded: '+e.name)}
+function renderLib(){const el=$('libList');if(!el)return;
+ el.innerHTML=LIB.length?LIB.map((e,i)=>`<li><b>${esc(e.name)}</b><small>${esc(e.S.env==='real'?(e.S.real&&e.S.real.name)||'Real place':(ENVS.find(x=>x.id===e.S.env)||{}).name||'')} · ${esc((SHOTS[e.S.shot]||{}).name||'')} · ${esc((RIGS.find(r=>r.id===e.S.rig)||{}).name||'')}${e.notes?' · '+esc(e.notes.slice(0,80)):''}</small><span><button data-ll="${i}">Load</button><button data-ld="${i}">Delete</button></span></li>`).join(''):'<li><small>No saved set-ups yet.</small></li>';
+ el.querySelectorAll('[data-ll]').forEach(b=>b.onclick=()=>libLoad(+b.dataset.ll));el.querySelectorAll('[data-ld]').forEach(b=>b.onclick=()=>{LIB.splice(+b.dataset.ld,1);saveLib();renderLib()})}
+function download(name,text,type){if(IN_CLAUDE){copy(text);return}try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}catch(e){copy(text)}}
+function planMap(px){const c=document.createElement('canvas');c.width=c.height=px;const g=c.getContext('2d');g.fillStyle='#e9e6df';g.fillRect(0,0,px,px);
+ const pts=PLAN.track.map(p=>[p[0],p[1]]).concat([[P.home.x,P.home.z]]);if(PLAN.A)pts.push([PLAN.A.x,PLAN.A.z]);if(PLAN.B)pts.push([PLAN.B.x,PLAN.B.z]);
+ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const[x,z]of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)}
+ const span=Math.max(x1-x0,z1-z0,120)*1.25,cx=(x0+x1)/2,cz=(z0+z1)/2,sc=px/span,tx=x=>px/2+(x-cx)*sc,tz=z=>px/2+(z-cz)*sc;
+ if(S.env==='real'&&REAL.img){const k=REAL.img.width/1600;const sx=(cx-span/2+800)*k,sy=(cz-span/2+800)*k;g.drawImage(REAL.img,sx,sy,span*k,span*k,0,0,px,px)}
+ else{g.fillStyle='rgba(60,60,60,.35)';for(const b of BOXES)g.fillRect(tx(b[0]),tz(b[2]),(b[1]-b[0])*sc,(b[3]-b[2])*sc)}
+ const line=(p,col,w,dash)=>{g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();let first=true;for(let i=0;i<p.N;i++){const X=tx(p.x[i]),Z=tz(p.z[i]);first?g.moveTo(X,Z):g.lineTo(X,Z);first=false}if(p.closed)g.closePath();g.stroke();g.setLineDash([])};
+ if(PATH)line(PATH,'rgba(255,255,255,.85)',5),line(PATH,'#333',2);
+ if(PLAN.track.length>1){g.strokeStyle='#ff5a1f';g.lineWidth=3;g.setLineDash([10,6]);g.beginPath();PLAN.track.forEach(([x,z],i)=>i?g.lineTo(tx(x),tz(z)):g.moveTo(tx(x),tz(z)));g.stroke();g.setLineDash([])}
+ g.font='bold 18px Barlow,sans-serif';g.textAlign='center';g.textBaseline='middle';
+ for(const[k,m,c]of[['A',PLAN.A,'#2e7d32'],['B',PLAN.B,'#2e7d32'],['F',PLAN.F,'#ff5a1f'],['H',{x:P.home.x,z:P.home.z},'#111']]){if(!m)continue;g.fillStyle='#fff';g.beginPath();g.arc(tx(m.x),tz(m.z),13,0,7);g.fill();g.fillStyle=c;g.fillText(k,tx(m.x),tz(m.z)+1)}
+ g.fillStyle='#111';g.textAlign='left';g.font='14px Barlow,sans-serif';const bar=Math.pow(10,Math.floor(Math.log10(span/4)));g.fillRect(16,px-24,bar*sc,4);g.fillText(bar+' m',16+bar*sc+8,px-21);
+ g.textAlign='right';g.fillText('N ↑',px-14,22);return c.toDataURL('image/png')}
+function shotSheet(){
+ const r=rig(),ll=(x,z)=>{if(S.env!=='real')return'';const[a,b]=toLL(x,z);return`${a.toFixed(6)}, ${b.toFixed(6)}`};
+ const rows=[['Location',placeLabel()],['Date and time',S.env==='real'?`${S.real.date||isoToday()} ${S.real.time} (UTC${S.real.utc>=0?'+':''}${S.real.utc})${REAL.sun?` · sun ${REAL.sun.el.toFixed(0)}° high, bearing ${REAL.sun.az.toFixed(0)}°`:''}`:TIMES.find(t=>t.id===S.time).name],
+  ['Shot',`${shotName()} · ${SHOTS[S.shot].desc}`],['Geometry',`${S.pd} m off · ${S.ph} m AGL · ${S.side>0?'right':'left'} of vehicle · run ${S.rl} m`],
+  ['Vehicle',`${SUBJ.find(s=>s.id===S.subj).name} · up to ${S.speed} km/h`],['Aircraft',`${r.name} · ${r.cam}`],['Lens and exposure',`${lensLbl()} · T${IRIS[S.iris]} · ISO ${S.iso} · ${S.nd?'ND '+S.nd+' stops':'no ND'} · 1/50 (180°) · ${r.res}`],
+  ['Crew',`Pilot: ${S.pilot==='human'?'human':S.pilot==='ai'?'AI':'re-fly'} · Camera: ${({op:'operator',ai:'AI',solo:'pilot',replay:'re-run'})[S.camera]}`],['Wind',`${S.wind} m/s mean`]];
+ if(S.env==='real'){rows.push(['Launch point (H)',ll(P.home.x,P.home.z)]);if(PLAN.F)rows.push(['First position (F)',`${ll(PLAN.F.x,PLAN.F.z)} · ${S.ph} m AGL`]);if(PLAN.A)rows.push(['Vehicle mark A',ll(PLAN.A.x,PLAN.A.z)]);if(PLAN.B)rows.push(['Vehicle mark B',ll(PLAN.B.x,PLAN.B.z)])}
+ const tk=takes.filter(t=>t.shot===shotName()).slice(0,12);
+ const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Shot sheet · ${esc(shotName())}</title><style>body{font:13px/1.45 Barlow,Helvetica,Arial,sans-serif;color:#111;margin:18mm}h1{font-size:26px;margin:0}p.s{color:#555;margin:2px 0 14px}.g{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:5px 6px;text-align:left;vertical-align:top}td:first-child{font-weight:600;white-space:nowrap;width:34%}img{width:100%;border:1px solid #ccc}h2{font-size:15px;margin:16px 0 6px}.n{white-space:pre-wrap;border:1px solid #ddd;padding:8px;min-height:60px}.w{color:#9a5a00}small{color:#666}@page{size:A4;margin:12mm}</style></head><body>
+ <h1>${esc($('libName').value.trim()||shotName())}</h1><p class="s">Shot sheet · generated ${new Date().toLocaleString()} · Drone filming simulator</p>
+ <div class="g"><div><table>${rows.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>
+ <h2>Plan check</h2>${PLAN.lines.map(l=>`<div class="${l.w?'w':''}">${l.w?'⚠ ':'· '}${esc(l.t)}</div>`).join('')}
+ <h2>Notes</h2><div class="n">${esc($('libNotes').value||'')}</div></div>
+ <div><img src="${planMap(900)}" alt="Plan map"><small>Dashed orange: planned aircraft track. A→B: vehicle run. F: first position. H: launch point.</small></div></div>
+ ${tk.length?`<h2>Takes</h2><table><tr><th>Take</th><th>Clip</th><th>TC in</th><th>Dur</th><th>Lens · exposure</th><th>Score</th><th>Notes</th></tr>${tk.map(t=>`<tr><td>${t.circ?'● ':''}T${t.n}</td><td>${esc(t.clip)}</td><td>${esc(t.tcIn)}</td><td>${t.dur}s</td><td>${esc(t.lens)} T${t.T} ISO ${t.iso}${t.nd?' ND'+t.nd:''}</td><td>${t.score}</td><td>${esc([t.notes,t.memo].filter(Boolean).join(' · '))}</td></tr>`).join('')}</table>`:''}
+ <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`;
+ const w=window.open('','_blank');if(w){w.document.open();w.document.write(html);w.document.close()}else{download('shot-sheet.html',html,'text/html');toast('Pop-up blocked: the shot sheet was saved as a file instead')}}
+/* re-fly: follow a recorded take's aircraft and gimbal path */
+let REPLAY=null;
+function sampleAt(path,ta){if(ta<=path[0][0])return path[0];const L=path[path.length-1];if(ta>=L[0])return L;let lo=0,hi=path.length-1;while(hi-lo>1){const m=(lo+hi)>>1;path[m][0]<ta?lo=m:hi=m}
+ const a=path[lo],b=path[hi],t=(ta-a[0])/((b[0]-a[0])||1);return a.map((v,i)=>i===4||i===5?v+wrapA(b[i]-v)*t:lerp(v,b[i],t))}
+const replayT=()=>S.runs?((RUN.st==='action'||RUN.st==='tail')&&RUN.actAt!=null?clock-RUN.actAt:0):(rec?recT:0);
+function replayPilot(dt,I){
+ if(!REPLAY||!REPLAY.path||!REPLAY.path.length)return;if(!AT){AT=new THREE.Vector3();AP=new THREE.Vector3()}
+ if(P.crash)return;
+ if(!P.flying){AIV.ok=false;if((S.runs?RUN.st==='idle':true)&&P.bat>.35){ai.wait+=dt;if(ai.wait>2.5){say('PIC',`Props clear. Re-flying take ${REPLAY.n}.`);cmd('takeoff');ai.wait=0}}return}
+ if(P.auto)return;const act=S.runs?(RUN.st==='action'||RUN.st==='tail'):rec,s=sampleAt(REPLAY.path,replayT());AT.set(s[1],s[2],s[3]);
+ flyTo(dt,I,act,s[4])}
+function replayCamera(dt){if(!REPLAY||!REPLAY.path||!REPLAY.path.length)return;const s=sampleAt(REPLAY.path,S.runs&&!(RUN.st==='action'||RUN.st==='tail')&&!rec?0:replayT());
+ if(D.pan)G.panW=G.panW+wrapA(s[5]-G.panW);G.tiltT=s[6];if(D.zoom)G.f=s[7]}
+function reflyTake(i){const t=takes[i];if(!t||!t.path||!t.path.length){toast('This take has no recorded flight path');return}
+ if(t.snap&&t.snap.env!==S.env){toast('Load the same location first ('+(t.snap.env==='real'?(t.snap.real&&t.snap.real.name)||'real place':t.snap.env)+')');return}
+ if(t.snap){for(const k of['shot','pd','ph','side','rl','speed','subj','lens','iso','iris','nd','runs'])if(t.snap[k]!=null)S[k]=t.snap[k];if(t.snap.rig&&t.snap.rig!==S.rig){S.rig=t.snap.rig;buildDrone()}if(S.env==='real'&&t.snap.real)S.real.road=t.snap.real.road}
+ REPLAY={n:t.n,path:t.path};S.pilot='replay';if(!rig().fpv)S.camera='replay';save();rebuild();planCheck();toast(`Re-flying take ${t.n}: same path, same gimbal moves`);toggleSetup(false)}
 /* ---- AI camera operator: anticipates, holds composition, ignores jitter ---- */
 const AIC={wy:0,wt:0,pb:null,pe:null,fb:0,fe:0,side:1};
 const COMP={chase:[0,-.08],side:[.33,0],orbit:[0,0],top:[0,0],reveal:[0,-.12],flyover:[0,0],pullback:[0,-.05],long:[.33,0]};
@@ -1199,7 +1421,8 @@ function step(dt,I){
  P.alt=P.pos.y-P.home.y;
  // gimbal + lens
  const gs=[22,45,90][G.spd]*D2R;
- if(aiCamOn())aiCamera(dt);
+ if(S.camera==='replay'&&REPLAY&&!D.fpv)replayCamera(dt);
+ else if(aiCamOn())aiCamera(dt);
  else{
   if(D.fpv){if(!P.flying)G.tiltT=clamp(G.tiltT+I.tilt*gs*dt*.5,D.gt[0]*D2R,D.gt[1]*D2R)}
   else G.tiltT=clamp(G.tiltT+I.tilt*gs*dt,D.gt[0]*D2R,D.gt[1]*D2R);
@@ -1209,7 +1432,7 @@ function step(dt,I){
  const kk=1-Math.exp(-dt/[.08,.2,.45][S.gsm]);G.tilt=lerp(G.tilt,G.tiltT,D.fpv?1:kk);
  const ty=!D.pan?P.yaw:S.camera==='solo'?P.yaw+G.panRel:G.panW;G.yaw+=wrapA(ty-G.yaw)*(D.fpv?1:kk);
  expErr=sceneEV-camEV(S.iso,S.iris,S.nd);
- if(rec){recT+=dt;scoreFrame(dt)}
+ if(rec){recT+=dt;scoreFrame(dt);sc.pt=(sc.pt||0)+dt;if(sc.pt>=.1){sc.pt=0;const ta=S.runs&&RUN.actAt!=null?clock-RUN.actAt:(S.runs?-(1.6+1-recT):recT),r2=v=>Math.round(v*100)/100;sc.path.push([r2(ta),r2(P.pos.x),r2(P.pos.y),r2(P.pos.z),r2(P.yaw),r2(G.yaw),r2(G.tilt),r2(G.f)])}}
  updateVehicles(dt);
 }
 function crash(why){P.crash=2.6;P.flying=P.armed=false;P.auto=null;P.vel.multiplyScalar(.4);toast(why);say('PIC',why+'!');if(rec)stopRec('Aborted: '+why.toLowerCase())}
@@ -1277,20 +1500,20 @@ function hud(){
  const cell=(k,v,w)=>`<div${w?' class="warn"':''}><span>${k}</span>${v}</div>`;
  $('tel').innerHTML=cell('H',P.alt.toFixed(1)+' m',P.alt>110)+cell('D',d.toFixed(0)+' m')+cell('H.S',(hs*3.6).toFixed(0)+' km/h')+cell('V.S',P.vel.y.toFixed(1)+' m/s')+
   cell('MODE',MODES[P.mode].n+(P.auto?' · '+{takeoff:'Take-off',land:'Landing',rth:'RTH'}[P.auto]:'')+(P.flying?'':' · on ground'))+cell('BAT',bat.toFixed(0)+'%',bat<25)+cell('WIND',wind.g.toFixed(1)+' m/s',wind.g>D.vmax*.4)+
-  cell('GIMBAL',`P ${pan}° T ${tl}°`)+cell('SUBJECT',VEH[0]?(VEH[0].v*3.6).toFixed(0)+' km/h':'–')+cell('CREW',(S.pilot==='ai'?'AI pilot':'Pilot')+' · '+{op:'Operator',ai:'AI camera',solo:'Pilot cam'}[S.camera]);
+  cell('GIMBAL',`P ${pan}° T ${tl}°`)+cell('SUBJECT',VEH[0]?(VEH[0].v*3.6).toFixed(0)+' km/h':'–')+cell('CREW',({human:'Pilot',ai:'AI pilot',replay:'Re-fly'})[S.pilot]+' · '+{op:'Operator',ai:'AI camera',solo:'Pilot cam',replay:'Re-run cam'}[S.camera])+(S.env==='real'&&REAL.ready?cell('GPS',toLL(P.pos.x,P.pos.z).map(v=>v.toFixed(5)).join(', ')+` · ${Math.round(P.pos.y+REAL.h0)} m AMSL`):'');
  $('alert').textContent=alertMsg;
  $('runSt').textContent=statusText()||'SHOT';$('briefTxt').textContent=`${shotName()} · ${SHOTS[S.shot].desc} · ${S.pd} m off, ${S.ph} m up`+(S.runs?` · take ${RUN.take+(['action','tail'].includes(RUN.st)?0:1)}`:'');
  const now=performance.now(),on=r=>phone[r]&&now-phone[r].at<2000;
- for(const[a,b,r,isAI]of[['cP','sP','pilot',S.pilot==='ai'],['cC','sC','camera',S.camera==='ai']]){const lk=!!on(r);$(a).className='pill'+(isAI?' ai':lk?' on':'');$(a).textContent=(r==='pilot'?'Pilot':'Camera')+(isAI?' · AI':lk?' · phone':'');for(const id of[b,b+'2']){const e=$(id);if(e){e.classList.toggle('on',lk);e.textContent=lk?'linked':'waiting'}}}
+ for(const[a,b,r,isAI]of[['cP','sP','pilot',S.pilot!=='human'],['cC','sC','camera',S.camera==='ai'||S.camera==='replay']]){const lk=!!on(r);$(a).className='pill'+(isAI?' ai':lk?' on':'');$(a).textContent=(r==='pilot'?'Pilot':'Camera')+(isAI?' · AI':lk?' · phone':'');for(const id of[b,b+'2']){const e=$(id);if(e){e.classList.toggle('on',lk);e.textContent=lk?'linked':'waiting'}}}
  $('netNote2').textContent=$('netNote').textContent;
  if(!rec)$('score').textContent=takes[0]?`Last ${takes[0].clip} · ${takes[0].score}`:'';
 }
-function sendTel(){if(!NET)return;NET.emit('tel',{a:+P.alt.toFixed(1),d:Math.round(Math.hypot(P.pos.x-P.home.x,P.pos.z-P.home.z)),hs:+Math.hypot(P.vel.x,P.vel.z).toFixed(1),b:Math.round(P.bat*100),m:P.mode,f:P.flying,r:rec,tc:tc(recT),lens:lensLbl(),ev:+expErr.toFixed(1),ap:S.pilot==='ai',ac:S.camera==='ai',cm:comms[0]?comms[0].who+': '+comms[0].txt:''})}
+function sendTel(){if(!NET)return;NET.emit('tel',{a:+P.alt.toFixed(1),d:Math.round(Math.hypot(P.pos.x-P.home.x,P.pos.z-P.home.z)),hs:+Math.hypot(P.vel.x,P.vel.z).toFixed(1),b:Math.round(P.bat*100),m:P.mode,f:P.flying,r:rec,tc:tc(recT),lens:lensLbl(),ev:+expErr.toFixed(1),ap:S.pilot!=='human',ac:S.camera==='ai'||S.camera==='replay',cm:comms[0]?comms[0].who+': '+comms[0].txt:''})}
 function drawMap(){
  const g=mapC,W=340,sc_=.42,cx=W/2,cy=W/2;g.clearRect(0,0,W,W);g.save();g.beginPath();g.arc(cx,cy,W/2-2,0,7);g.clip();
  const tx=x=>cx+(x-P.pos.x)*sc_,tz=z=>cy+(z-P.pos.z)*sc_;
  g.fillStyle='rgba(150,160,175,.45)';for(const b of BOXES){const x=tx(b[0]),y=tz(b[2]);if(x>-40&&x<W&&y>-40&&y<W)g.fillRect(x,y,(b[1]-b[0])*sc_,(b[3]-b[2])*sc_)}
- for(const[p,col]of[[PATH,'#c8ccd4'],[BOAT,'#4fb3d9']]){if(!p)continue;g.strokeStyle=col;g.lineWidth=3;g.beginPath();for(let i=0;i<=p.N;i+=2){const k=i%p.N;i?g.lineTo(tx(p.x[k]),tz(p.z[k])):g.moveTo(tx(p.x[k]),tz(p.z[k]))}g.stroke()}
+ for(const[p,col]of[[PATH,'#c8ccd4'],[BOAT,'#4fb3d9']]){if(!p)continue;g.strokeStyle=col;g.lineWidth=3;g.beginPath();for(let i=0;i<=(p.closed===false?p.N-1:p.N);i+=2){const k=i%p.N;i?g.lineTo(tx(p.x[k]),tz(p.z[k])):g.moveTo(tx(p.x[k]),tz(p.z[k]))}g.stroke()}
  g.fillStyle='#ff5a1f';g.font='bold 22px Barlow,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('H',tx(P.home.x),tz(P.home.z));
  if(PLAN.track.length>1){g.strokeStyle='rgba(255,138,92,.9)';g.lineWidth=2.5;g.setLineDash([8,6]);g.beginPath();PLAN.track.forEach(([x,z],i)=>i?g.lineTo(tx(x),tz(z)):g.moveTo(tx(x),tz(z)));g.stroke();g.setLineDash([])}
  g.font='bold 20px Barlow,sans-serif';for(const[k,m,c]of[['A',PLAN.A,'#b5e48c'],['B',PLAN.B,'#b5e48c'],['F',PLAN.F,'#ff8a5c']]){if(!m)continue;g.fillStyle='rgba(0,0,0,.7)';g.beginPath();g.arc(tx(m.x),tz(m.z),12,0,7);g.fill();g.fillStyle=c;g.fillText(k,tx(m.x),tz(m.z)+1)}
@@ -1302,7 +1525,7 @@ function drawMap(){
 let last=performance.now();
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000)||.016;last=t;
  if(water)water.material.uniforms.time.value+=dt*.6;updateDust(dt);
- const I=readInputs(dt);director(dt);if(S.pilot==='ai')aiPilot(dt,I);step(dt,I);placeCams();render(t);
+ const I=readInputs(dt);director(dt);if(S.pilot==='ai')aiPilot(dt,I);else if(S.pilot==='replay')replayPilot(dt,I);step(dt,I);placeCams();render(t);
  if(t-hudT>100){hudT=t;hud()}if(t-mapT>50){mapT=t;drawMap()}if(t-telT>200){telT=t;sendTel()}}
 }
 }
