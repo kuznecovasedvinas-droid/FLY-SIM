@@ -34,12 +34,12 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 #pkFound{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 <section id="pick" hidden>
- <h1>Drone filming simulator</h1>
+ <h1>Filming simulator</h1>
  <p>What should this phone be?</p>
  <label style="display:flex;align-items:center;gap:12px;color:var(--mut)">Session <input id="pkCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE"></label>
  <div id="pkFound"></div>
- <button class="big acc" id="pkPilot">Pilot controls<small>Two sticks, take-off, return home, flight modes</small></button>
- <button class="big acc" id="pkCam">Camera controls<small>Pan and tilt, zoom, iris, ISO, record</small></button>
+ <button class="big acc" id="pkPilot">Pilot or driver<small>Drone: two sticks and flight modes. Camera car: gas, brake, lane, cruise</small></button>
+ <button class="big acc" id="pkCam">Camera or arm<small>Drone: pan, tilt, zoom. Camera car: arm swing, boom, telescope and the Flight Head</small></button>
  <button class="big" id="pkHost">Simulator screen<small>Run the 3D view on this device</small></button>
  <p id="pkNote"></p>
 </section>
@@ -96,6 +96,22 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 #takes input{width:100%;min-height:34px;font-size:14px;margin-top:4px}
 #toast{position:absolute;left:50%;bottom:88px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 16px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
+#misHud{position:absolute;top:104px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:rgba(14,19,26,.88);border:1px solid var(--acc);border-radius:10px;padding:6px 8px 6px 14px;font-size:15px;max-width:min(860px,94vw);z-index:3}
+#misHud b{color:var(--acc);font:700 17px "Barlow Condensed",sans-serif;white-space:nowrap}#misHud button{min-height:30px;padding:2px 10px;font-size:13px}
+.mbar{width:120px;height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;flex:none}.mbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#train,#misRes{position:absolute;inset:0;z-index:7;background:rgba(5,7,10,.86);backdrop-filter:blur(4px);display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto}
+#train[hidden],#misRes[hidden]{display:none}
+.tbox,.rbox{width:min(980px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.thead{display:flex;gap:16px;align-items:flex-start;padding:22px 24px 14px;background:linear-gradient(110deg,#1a120c,var(--panel) 55%);border-bottom:1px solid var(--line)}
+.thead h1,.rbox h1{margin:0;font:700 40px/1.05 "Barlow Condensed",sans-serif}.thead p{margin:6px 0 0;color:var(--mut);max-width:75ch}.thead button{margin-left:auto}
+#trList{padding:14px 18px 20px;display:grid;gap:10px}
+.tcard{display:flex;gap:16px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.tcard b{font:700 21px "Barlow Condensed",sans-serif}.tcard p{margin:4px 0 6px;color:#c9d2dc;font-size:14px}.tcard small{color:var(--mut)}
+.tside{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:120px}
+.stars i{font-style:normal;color:rgba(255,255,255,.18);font-size:20px;margin-left:2px}.stars i.on{color:#ffd54d}.stars.big i{font-size:44px}
+.rbox{padding:26px 28px;max-width:640px;margin-top:8vh;text-align:center}.rbox ul{text-align:left;color:#c9d2dc}.rbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+@media(max-width:700px){.tcard{flex-direction:column;align-items:flex-start}.tside{margin-left:0;align-items:flex-start}#misHud{top:auto;bottom:150px}}
+#comms .DRV{border-color:#c79cff}#comms .DRV b{color:#c79cff}
 @media(max-width:760px){#map{width:110px;height:110px;top:100px}#brief{top:auto;bottom:120px}#camInfo{display:none}}
 </style>
 <div id="host" hidden>
@@ -110,6 +126,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
   <div id="lensInfo"></div>
   <div id="exp"><span id="expTxt">EXP</span><span id="expBar"><i id="expNeedle"></i></span></div>
   <div id="conn"><span id="cP" class="pill">Pilot</span><span id="cC" class="pill">Camera</span></div>
+  <button id="bTrain" title="Training missions">Training</button>
   <button id="bPhones" title="Connect phones (Q)">Phones</button>
   <button id="bView" title="Cycle view (V)">View</button>
   <button id="bSetup" title="Setup (Tab)">Setup</button>
@@ -122,6 +139,9 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
  <div id="attrib"></div>
  <div id="comms"></div>
  <div id="toast"></div>
+ <div id="misHud" hidden><b id="misName"></b><span id="misObj"></span><div class="mbar"><i id="misBar"></i></div><button id="misQuit">Quit</button></div>
+ <section id="train" hidden><div class="tbox"><div class="thead"><div><h1>Russian Arm training</h1><p>Six missions that teach the three seats on a camera car: the driver, the arm technician and the Flight Head operator. Each one is scored and gets up to three stars. Keyboard works on its own; phones and gamepads work too.</p></div><button id="trClose">Close</button></div><div id="trList"></div></div></section>
+ <section id="misRes" hidden><div class="rbox"><h1 id="mrTitle"></h1><div id="mrStars" class="stars big"></div><p id="mrScore"></p><ul id="mrNotes"></ul><div class="rbtns"><button id="mrRetry" class="primary">Retry</button><button id="mrNext">Next mission</button><button id="mrList">All missions</button><button id="mrFree">Free play</button></div></div></section>
 
 <style>
 #phones{position:absolute;inset:0;z-index:6;background:rgba(5,7,10,.86);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
@@ -139,8 +159,8 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
   <h1>Connect two phones</h1>
   <p>Point each phone's camera at its code and tap the link. One phone flies, the other runs the camera. Both get live video. Keep the phones and this screen on the same Wi-Fi for the steadiest link.</p>
   <div class="pqr">
-   <figure><div id="qrP2" class="qr"></div><figcaption>Pilot <span id="sP2" class="pill">waiting</span></figcaption></figure>
-   <figure><div id="qrC2" class="qr"></div><figcaption>Camera operator <span id="sC2" class="pill">waiting</span></figcaption></figure>
+   <figure><div id="qrP2" class="qr"></div><figcaption><span id="capP2">Pilot</span> <span id="sP2" class="pill">waiting</span></figcaption></figure>
+   <figure><div id="qrC2" class="qr"></div><figcaption><span id="capC2">Camera operator</span> <span id="sC2" class="pill">waiting</span></figcaption></figure>
   </div>
   <div class="pfoot">Session <b id="code2">----</b><span id="netNote2"></span><button id="bPhonesDone" class="primary">Done</button></div>
  </div></section>
@@ -192,9 +212,10 @@ td:last-child{color:var(--mut)}
 </style>
  <section id="setup" class="open" aria-label="Setup">
   <div class="sbox">
-   <div class="shead"><h1>Drone filming simulator</h1><p>Pick a location, a subject and a cinema rig. Put a person or an AI in each seat, link phones by QR code, then fly the shot.</p></div>
+   <div class="shead"><h1 id="appTitle">Drone filming simulator</h1><p id="appSub">Pick a location, a subject and a cinema rig. Put a person or an AI in each seat, link phones by QR code, then fly the shot.</p></div>
    <div class="sgrid">
     <div class="col">
+     <h2>Platform</h2><div class="cards" id="oPlat"></div>
      <h2>Location</h2><div class="cards" id="oEnv"></div>
      <div id="realBox" class="realbox" hidden>
       <div class="rrow"><input id="rq" placeholder="Search a road, place or landmark, e.g. Al Qudra Road Dubai" autocomplete="off"><button id="rgo">Search</button></div>
@@ -225,19 +246,28 @@ td:last-child{color:var(--mut)}
     </div>
     <div class="col">
      <h2>Crew</h2>
-     <div class="two"><span>Pilot</span><div class="chips" id="oPilot"></div><span>Camera</span><div class="chips" id="oCamOp"></div></div>
+     <div class="two"><span id="lblPilot">Pilot</span><div class="chips" id="oPilot"></div><span id="lblArm" hidden>Arm</span><div class="chips" id="oArmOp" hidden></div><span id="lblCam">Camera</span><div class="chips" id="oCamOp"></div></div>
      <p class="note" id="crewNote"></p><div class="chips" id="oVoice" style="margin-top:8px"></div>
      <h2>Phone controllers</h2>
      <p class="note" id="qrNote"></p>
      <div class="qrs">
-      <figure><div id="qrP" class="qr"></div><figcaption>Pilot <span id="sP" class="pill">waiting</span></figcaption></figure>
-      <figure><div id="qrC" class="qr"></div><figcaption>Camera <span id="sC" class="pill">waiting</span></figcaption></figure>
+      <figure><div id="qrP" class="qr"></div><figcaption><span id="capP">Pilot</span> <span id="sP" class="pill">waiting</span></figcaption></figure>
+      <figure><div id="qrC" class="qr"></div><figcaption><span id="capC">Camera</span> <span id="sC" class="pill">waiting</span></figcaption></figure>
      </div>
      <p class="code">Session <b id="code">----</b> <button id="newCode">New code</button></p>
      <p class="note" id="netNote"></p>
      <details><summary>Links to open by hand</summary><code id="urlP"></code><button id="cpP">Copy pilot link</button> <code id="urlC"></code><button id="cpC">Copy camera link</button></details>
      <h2>Keyboard and gamepad</h2>
-     <table><tbody>
+     <table><tbody id="keysArm" hidden>
+      <tr><td>W S · A D</td><td>Driver: gas and brake · change lane</td></tr>
+      <tr><td>F</td><td>Cruise: hold the current gap to the hero car</td></tr>
+      <tr><td>← → · ↑ ↓</td><td>Arm: swing · boom up and down</td></tr>
+      <tr><td>Z X</td><td>Arm: telescope in · out</td></tr>
+      <tr><td>J L · I K · U O</td><td>Flight Head: pan · tilt · zoom</td></tr>
+      <tr><td>P · E</td><td>Toggle AI driver · AI arm technician</td></tr>
+      <tr><td>Space · R · V · B</td><td>Ready at first position · record · view · next set-up</td></tr>
+      <tr><td>Gamepad</td><td>Pad 1: left stick drives, right stick runs the arm, triggers telescope, A cruise. Pad 2 runs the head.</td></tr>
+     </tbody><tbody id="keysDrone">
       <tr><td>W S · A D</td><td>Throttle · yaw (left stick, mode 2)</td></tr>
       <tr><td>Arrow keys</td><td>Pitch · roll (right stick)</td></tr>
       <tr><td>J L · I K</td><td>Gimbal pan · tilt</td></tr>
@@ -287,7 +317,8 @@ td:last-child{color:var(--mut)}
 #ctlAI{position:absolute;left:50%;top:58px;transform:translateX(-50%);z-index:2;background:var(--acc);color:#140804;font-weight:700;padding:4px 14px;border-radius:99px}
 #ctlCall{position:relative;z-index:1;padding:4px 12px;font:600 15px Barlow,sans-serif;color:#ffd54d;background:rgba(7,9,12,.7);min-height:26px}
 #ctlHint{position:fixed;inset:auto 0 0 0;padding:8px;text-align:center;font-size:13px;color:var(--warn);background:#140f06;z-index:3}
-@media(orientation:portrait){#ctlPilot,#ctlCam{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}.cmid{grid-column:1/3;grid-row:1;max-width:none;flex-direction:row;flex-wrap:wrap}.cmid>*{flex:1 1 30%}#ctlPilot .stick,#ctlCam .stick,#ctlCam .pad{grid-row:2}#ctlCam{grid-template-columns:1fr auto}}
+#ctl .armOnly{display:none}#ctl.arm .armOnly{display:block}#ctl.arm .seg.armOnly{display:flex}#ctl.arm button.armOnly{display:block}#ctl.arm .droneOnly{display:none!important}#ctl.arm #ctlCam{grid-template-columns:1fr minmax(170px,230px) 1fr}#ctl.arm #stA{order:0}#ctl.arm #ctlCam .cmid{order:1}#ctl.arm #stG{order:2}
+@media(orientation:portrait){#ctl.arm #ctlCam{grid-template-columns:1fr 1fr}#ctl.arm #ctlCam .stick{grid-row:2}#ctlPilot,#ctlCam{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}.cmid{grid-column:1/3;grid-row:1;max-width:none;flex-direction:row;flex-wrap:wrap}.cmid>*{flex:1 1 30%}#ctlPilot .stick,#ctlCam .stick,#ctlCam .pad{grid-row:2}#ctlCam{grid-template-columns:1fr auto}}
 </style>
 <div id="ctl" hidden>
  <video id="ctlVid" autoplay playsinline muted hidden></video>
@@ -299,23 +330,26 @@ td:last-child{color:var(--mut)}
   <div class="stick" id="stL"><div class="knob"></div><span>Throttle · Yaw</span></div>
   <div class="cmid">
    <button data-c="takeoff" id="bTO">Take off</button>
-   <button data-c="rth">Return home</button>
-   <div class="seg" id="modeSeg"><button data-m="0">Cine</button><button data-m="1" class="sel">Normal</button><button data-m="2">Sport</button></div>
-   <div class="pad padX" id="tiltPad"><div class="knob"></div><span>Gimbal tilt dial</span></div>
+   <button data-c="rth" class="droneOnly">Return home</button>
+   <div class="seg droneOnly" id="modeSeg"><button data-m="0">Cine</button><button data-m="1" class="sel">Normal</button><button data-m="2">Sport</button></div>
+   <div class="pad padX droneOnly" id="tiltPad"><div class="knob"></div><span>Gimbal tilt dial</span></div>
    <div class="seg"><button data-c="ready">Ready</button><button data-c="rec" class="recb" id="bRecP">● Rec</button><button data-c="aipilot" id="bAIP">AI</button></div>
   </div>
   <div class="stick" id="stR"><div class="knob"></div><span>Pitch · Roll</span></div>
  </div>
  <div id="ctlCam" class="cbody" hidden>
-  <div class="stick" id="stG"><div class="knob"></div><span>Pan · Tilt</span></div>
+  <div class="stick armOnly" id="stA"><div class="knob"></div><span>Arm swing · Boom</span></div>
+  <div class="stick" id="stG"><div class="knob"></div><span>Head pan · tilt</span></div>
   <div class="cmid">
+   <div class="pad padX armOnly" id="telePad"><div class="knob"></div><span>Telescope in · out</span></div>
+   <div class="pad padX armOnly" id="zoomPadX"><div class="knob"></div><span>Zoom wide · tight</span></div>
    <div class="seg"><button data-c="rec" class="recb" id="bRecC">● Record</button><button data-c="center">Recenter</button></div>
-   <div class="seg" id="gsSeg"><button data-g="0">Slow</button><button data-g="1" class="sel">Med</button><button data-g="2">Fast</button></div>
-   <div class="seg"><button data-c="iris" data-v="1">Close iris</button><button data-c="iris" data-v="-1">Open iris</button></div>
-   <div class="seg"><button data-c="iso">ISO</button><button data-c="nd" data-v="-1">ND −</button><button data-c="nd" data-v="1">ND +</button></div>
-   <div class="seg"><button data-c="aicam" id="bAIC">AI camera</button></div>
+   <div class="seg droneOnly" id="gsSeg"><button data-g="0">Slow</button><button data-g="1" class="sel">Med</button><button data-g="2">Fast</button></div>
+   <div class="seg droneOnly"><button data-c="iris" data-v="1">Close iris</button><button data-c="iris" data-v="-1">Open iris</button></div>
+   <div class="seg droneOnly"><button data-c="iso">ISO</button><button data-c="nd" data-v="-1">ND −</button><button data-c="nd" data-v="1">ND +</button></div>
+   <div class="seg"><button data-c="aicam" id="bAIC">AI head</button><button data-c="aiarm" id="bAIA" class="armOnly">AI arm</button></div>
   </div>
-  <div class="pad padY" id="zoomPad"><div class="knob"></div><span>Zoom</span></div>
+  <div class="pad padY droneOnly" id="zoomPad"><div class="knob"></div><span>Zoom</span></div>
  </div>
  <div id="ctlHint" hidden></div>
 </div>
@@ -408,14 +442,14 @@ function startController(code,role){
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);
  }
  if(role==='pilot'){pad($('stL'),'xy','L');pad($('stR'),'xy','R');pad($('tiltPad'),'x','T')}
- else{pad($('stG'),'xy','G');pad($('zoomPad'),'y','Z')}
- const payload=()=>role==='pilot'?{lx:st.L.x,ly:st.L.y,rx:st.R.x,ry:st.R.y,tl:st.T.x}:{px:st.G.x,py:st.G.y,z:st.Z.y};
+ else{pad($('stG'),'xy','G');pad($('zoomPad'),'y','Z');pad($('stA'),'xy','A');pad($('telePad'),'x','E');pad($('zoomPadX'),'x','ZX')}
+ const payload=()=>role==='pilot'?{lx:st.L.x,ly:st.L.y,rx:st.R.x,ry:st.R.y,tl:st.T.x}:{px:st.G.x,py:st.G.y,z:st.Z.y+st.ZX.x,ax:st.A.x,ay:st.A.y,te:st.E.x};
  const send=(t,d)=>{N&&N.emit(t,d)};
  const cmd=(c,v)=>{const d={c,v,id:role[0]+Date.now()+'-'+(cmdN++)};send('cmd',d);setTimeout(()=>send('cmd',d),140);try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}};
  document.querySelectorAll('#ctl [data-c]').forEach(b=>b.addEventListener('click',()=>cmd(b.dataset.c,b.dataset.v!=null?+b.dataset.v:undefined)));
  document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>cmd('mode',+b.dataset.m)));
  document.querySelectorAll('#gsSeg button').forEach(b=>b.addEventListener('click',()=>{cmd('gspeed',+b.dataset.g);document.querySelectorAll('#gsSeg button').forEach(x=>x.classList.toggle('sel',x===b))}));
- $('ctlAI').onclick=()=>cmd(role==='pilot'?'aipilot':'aicam',0);
+ $('ctlAI').onclick=()=>cmd($('ctlAI').dataset.c||(role==='pilot'?'aipilot':'aicam'),0);
  $('bFull').onclick=()=>{try{const p=document.documentElement.requestFullscreen?.();p&&p.catch(()=>{})}catch(e){}};
  $('bSwap').onclick=()=>{location.hash='';location.reload()};
  setInterval(()=>{const now=performance.now();if(N&&(touching||now-lastSend>250)){send(role==='pilot'?'pi':'ca',payload());lastSend=now}},50);
@@ -429,6 +463,13 @@ function startController(code,role){
   if(N.kind==='peer')send('hello',{role});
   N.on('tel',d=>{if(!d||typeof d!=='object')return;lastTel=performance.now();
    const f=v=>Number.isFinite(+v)?(+v).toFixed(0):'–';
+   const armM=d.pl==='arm';$('ctl').classList.toggle('arm',armM);
+   if(armM){$('ctlRole').textContent=role==='pilot'?'Driver':'Arm + head';document.title=role==='pilot'?'Driver controller':'Arm and head controller';
+    $('stL').querySelector('span').textContent='Gas · Brake';$('stR').querySelector('span').textContent='Lane left · right';$('bTO').textContent=d.cr?'Cruise on':'Cruise';$('bTO').classList.toggle('sel',!!d.cr);
+    $('ctlTel').textContent=role==='pilot'?`${f(d.sp)} km/h · GAP ${Number.isFinite(+d.gp)?(+d.gp>=0?'+':'')+(+d.gp).toFixed(1):'–'} m · ${d.ln||''}`:`${d.r?'● ':''}ARM ${f(d.as)}° ${f(d.ab)}° ${Number.isFinite(+d.al)?(+d.al).toFixed(1):'–'} m · LENS ${f(d.lh)} cm · ${String(d.lens||'').slice(0,22)}`;
+    ai=role==='pilot'?!!d.ap:!!d.ac||!!d.aa;const a=$('ctlAI');a.hidden=!ai;a.textContent=role==='pilot'?'AI is driving · tap to take over':(d.aa?'AI has the arm':'AI has the head')+' · tap to take over';a.dataset.c=role==='pilot'?'aipilot':d.aa?'aiarm':'aicam';
+    $('ctlCall').textContent=typeof d.cm==='string'?d.cm.slice(0,140):'';for(const id of['bRecP','bRecC']){const b=$(id);b.classList.toggle('on',!!d.r);b.textContent=d.r?'■ Stop':(id==='bRecP'?'● Rec':'● Record')}$('bAIA').classList.toggle('sel',!!d.aa);$('bAIP').classList.toggle('sel',!!d.ap);$('bAIC').classList.toggle('sel',!!d.ac);return}
+   else{$('ctlAI').dataset.c='';$('ctlRole').textContent=role==='pilot'?'Pilot':'Camera';$('stL').querySelector('span').textContent='Throttle · Yaw';$('stR').querySelector('span').textContent='Pitch · Roll'}
    $('ctlTel').textContent=role==='pilot'
     ?`ALT ${f(d.a)} m · D ${f(d.d)} m · ${f(d.hs)} m/s · BAT ${f(d.b)}% · ${['C','N','S'][d.m|0]||'N'}`
     :`${d.r?'● ':''}${String(d.tc||'').slice(0,11)} · ${String(d.lens||'').slice(0,26)} · EXP ${Number.isFinite(+d.ev)?(+d.ev>0?'+':'')+(+d.ev).toFixed(1):'–'}`;
@@ -470,7 +511,7 @@ const RIGS=[
   sw:27.03,res:'6K R3D 25p',lens:[12],lp:'Laowa ',iso:[400,800,1600,3200],ndFlight:false,gr:[0,0]}];
 const MODES=[{n:'Cine',k:.3,t:.45,yk:.3,r:1.2},{n:'Normal',k:.65,t:.75,yk:.6,r:2.2},{n:'Sport',k:1,t:1,yk:1,r:3.2}];
 const IRIS=[1.8,2,2.8,4,5.6,8,11,16];
-const SHOTS=[
+const DSHOTS=[
  {id:'chase',name:'Chase',d:18,h:6,frac:.35,desc:'Behind the vehicle at its speed'},
  {id:'side',name:'Side track',d:25,h:5,frac:.45,desc:'Parallel to the vehicle with lead room'},
  {id:'orbit',name:'Orbit',d:30,h:12,frac:.3,desc:'Circles the moving vehicle'},
@@ -479,18 +520,39 @@ const SHOTS=[
  {id:'flyover',name:'Fly-over',d:80,h:15,frac:.3,desc:'Head-on, passes over the vehicle'},
  {id:'pullback',name:'Pull-back lead',d:45,h:20,frac:.35,desc:'Ahead of the vehicle, flying backwards and up'},
  {id:'long',name:'Long-lens track',d:120,h:25,frac:.4,desc:'Stand-off parallel track on a long lens'}];
+/* Russian Arm rigs. U-Crane and Stable Arm figures from Filmotechnic USA spec sheets; Russian Arm 4 reach from Bickers (UK). Car performance is typical for the vehicle. */
+const ARMRIGS=[
+ {id:'ucrane',name:'U-Crane telescoping arm',car:'Mercedes-AMG GLE camera car',cam:'ARRI Alexa Mini LF + Angénieux 24–290 mm on Flight Head',tag:'Telescopic boom 1.4–6.2 m, 360° crane pan in 8 s, lens from 1.7 m below the road to about 5.8 m up',
+  Lmin:1.4,Lmax:6.2,swR:45,boR:24,teR:.9,bo:[-35,40],ph:2.15,pz:-.25,swLim:0,acc:5.5,vtop:69,
+  sw:36.7,res:'4.5K ARRIRAW 25p',lens:[24,290],zoom:true,iso:[400,800,1600,3200],ndFlight:true,gt:[-90,60],pan:true,size:1,vmax:69,col:0x15171a},
+ {id:'rarm4',name:'Russian Arm 4 · fixed 4.3 m',car:'Mercedes ML63 camera car',cam:'ARRI Alexa 35 + Angénieux 37–102 mm on Flight Head',tag:'Fixed 4.3 m reach: quick, simple, no telescope to manage',
+  Lmin:4.3,Lmax:4.3,swR:40,boR:24,teR:.9,bo:[-30,42],ph:2.1,pz:-.2,swLim:0,acc:6,vtop:69,
+  sw:27.99,res:'4.6K ARRIRAW 25p',lens:[37,102],zoom:true,iso:[400,800,1600,3200,6400],ndFlight:true,gt:[-90,60],pan:true,size:1,vmax:69,col:0x15171a},
+ {id:'stable',name:'Stable Arm · front low mount',car:'Mercedes-AMG GLE camera car',cam:'ARRI Alexa Mini LF + Angénieux 24–290 mm',tag:'1.9 m boom on the front bumper, lens 0.34–1.0 m off the road, 150° in 4 s: bumper-level speed shots',
+  Lmin:1.86,Lmax:1.86,swR:37.5,boR:15,teR:.9,bo:[-10.3,10.3],ph:.97,pz:2.5,swLim:100,acc:5.5,vtop:69,
+  sw:36.7,res:'4.5K ARRIRAW 25p',lens:[24,290],zoom:true,iso:[400,800,1600,3200],ndFlight:true,gt:[-60,40],pan:true,size:1,vmax:69,col:0x15171a}];
+/* arm shots: ds = camera car lead on the hero car (m), lane = camera car lane offset (hero car drives at +1.8), sw = arm swing (0 forward, + to the right), bo = boom angle, L = reach */
+const ARMSHOTS=[
+ {id:'lead',name:'Front 3/4 lead',d:0,h:0,ds:10,lane:-1.8,sw:145,bo:-6,L:4.6,frac:.5,desc:'Camera car ahead, arm back over the hero car\'s nose'},
+ {id:'side',name:'Side tracking',d:0,h:0,ds:.3,lane:-1.8,sw:90,bo:-10,L:1.5,frac:.55,desc:'Alongside in the next lane, head at door height'},
+ {id:'chase',name:'Rear chase',d:0,h:0,ds:-12,lane:1.8,sw:0,bo:-4,L:5.5,frac:.45,desc:'Behind in the same lane, arm out over the bonnet'},
+ {id:'wheel',name:'Low wheel detail',d:0,h:0,ds:3.5,lane:-1.8,sw:120,bo:-35,L:2.4,frac:1.2,desc:'Lens under 80 cm beside the front wheel'},
+ {id:'swing',name:'Swing-around overtake',d:0,h:0,ds:10,lane:-1.8,sw:150,bo:9,L:1.4,frac:.5,aim:true,desc:'Hero car passes; the arm swings from the front to the back'},
+ {id:'rise',name:'Crane-up reveal',d:0,h:0,ds:10,lane:-1.8,sw:150,bo:-10,L:6,frac:.3,desc:'Starts low ahead and cranes up as the car arrives'},
+ {id:'top',name:'High overhead',d:0,h:0,ds:1,lane:-1.8,sw:90,bo:38,L:6.2,frac:.35,desc:'Boom high over the hero car, head looking down'}];
+let SHOTS=DSHOTS;
 const KIN={car:{acc:6.5,dec:8},suv:{acc:4,dec:7},boat:{acc:2.2,dec:3}};
 const MAXWIND={inspire3:12,altax:11,altaxr:11,x8:10,cine:10};
 const TODS={day:12*3600,golden:17*3600+40*60,night:21*3600+15*60};
 
-let S={env:'desert',subj:'sports',speed:80,time:'golden',wind:4,rig:'inspire3',lens:1,iso:800,iris:3,nd:5,frame:'169',grid:true,gsm:1,pilot:'human',camera:'op',shot:0,side:1,pd:18,ph:6,runs:true,rl:450,voice:false,real:{name:'',lat:null,lon:null,date:'',time:'17:30',utc:'',road:0}};
+let S={plat:'drone',arm:'ucrane',armOp:'human',env:'desert',subj:'sports',speed:80,time:'golden',wind:4,rig:'inspire3',lens:1,iso:800,iris:3,nd:5,frame:'169',grid:true,gsm:1,pilot:'human',camera:'op',shot:0,side:1,pd:18,ph:6,runs:true,rl:450,voice:false,real:{name:'',lat:null,lon:null,date:'',time:'17:30',utc:'',road:0}};
 let takes=[];try{takes=JSON.parse(localStorage.getItem('dsim-takes')||'[]')||[]}catch(e){takes=[]}
 try{const s=JSON.parse(ls.get('dsim2-set')||'null');if(s)S={...S,...s}}catch(e){}
 const H0=window.claude?.hot?.data;if(H0&&H0.S){S={...S,...H0.S};takes=H0.takes||[]}
-if(!(S.shot>=0&&S.shot<8))S.shot=0;S.real={name:'',lat:null,lon:null,date:'',time:'17:30',utc:'',road:0,...(S.real||{})};if(S.pilot==='replay')S.pilot='human';if(S.camera==='replay')S.camera='op';
+if(!['drone','arm'].includes(S.plat))S.plat='drone';if(!['human','ai'].includes(S.armOp))S.armOp='human';SHOTS=S.plat==='arm'?ARMSHOTS:DSHOTS;if(!(S.shot>=0&&S.shot<SHOTS.length))S.shot=0;S.real={name:'',lat:null,lon:null,date:'',time:'17:30',utc:'',road:0,...(S.real||{})};if(S.pilot==='replay')S.pilot='human';if(S.camera==='replay')S.camera='op';
 try{window.claude?.hot?.snapshot?.(()=>({S,takes}))}catch(e){}
 const save=()=>ls.set('dsim2-set',JSON.stringify(S));
-const rig=()=>RIGS.find(d=>d.id===S.rig)||RIGS[0];
+const rig=()=>S.plat==='arm'?(ARMRIGS.find(d=>d.id===S.arm)||ARMRIGS[0]):(RIGS.find(d=>d.id===S.rig)||RIGS[0]);
 if(!RIGS.some(r=>r.id===S.rig))S.rig='inspire3';
 
 /* ---- setup panel ---- */
@@ -498,8 +560,10 @@ function chips(el,items,key,cls,onPick,dis){
  el.innerHTML=items.map(it=>`<button class="${cls}${String(S[key])===String(it.id)?' sel':''}" data-id="${it.id}"${dis&&dis(it)?' disabled':''}>${it.tag?`<b>${it.name}</b><small>${it.tag}</small>`:it.name}</button>`).join('');
  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.id;S[key]=typeof S[key]==='number'?+v:typeof S[key]==='boolean'?v==='true':v;save();renderer&&onPick&&onPick();renderSetup()});
 }
+function setPlatform(){buildDrone();if(isArm()){if(S.camera==='solo'||S.camera==='replay')S.camera='op';if(S.pilot==='replay')S.pilot='ai'}else if(S.pilot==='replay')S.pilot='human';if(MIS.on&&!isArm())misQuit();shotDefaults();planCheck();resetDrone();autoExpose(false);save()}
 function renderSetup(){
  const D_=rig();
+ chips($('oPlat'),[{id:'drone',name:'Drone',tag:'Aerial cinema rigs: Inspire 3, Alta X, X8 octocopter, FPV cinelifter.'},{id:'arm',name:'Russian Arm camera car',tag:'Gyro-stabilised crane on a camera car with a Flight Head. Driver, arm and head seats. Training missions included.'}],'plat','card',()=>setPlatform());
  chips($('oEnv'),ENVS,'env','card',()=>{if(S.subj==='boat'&&S.env!=='coast')S.subj='sports';rebuild();autoExpose(false)});
  chips($('oSubj'),SUBJ,'subj','chip',()=>buildVehicles(),it=>it.env&&it.env!==S.env);
  chips($('oTime'),TIMES,'time','chip',()=>{rebuild();autoExpose(false)});
@@ -510,7 +574,7 @@ function renderSetup(){
   $('rroads').innerHTML=REAL.ready&&REAL.roads.length?REAL.roads.map((r,i)=>`<button class="chip${i===S.real.road?' sel':''}" data-ri="${i}">${esc(r.name)} · ${(r.len/1000).toFixed(1)} km</button>`).join(''):'<span class="note">'+(REAL.ready?'No mapped roads here: the vehicle drives a straight line.':'Build a place to list its roads.')+'</span>';
   $('rroads').querySelectorAll('[data-ri]').forEach(b=>b.onclick=()=>{S.real.road=+b.dataset.ri;save();rebuild();renderSetup()});
   if(IN_CLAUDE)$('rstat').textContent=$('rstat').textContent||'Real places load map data from the internet, which works in the web version of the simulator, not inside Claude.'}
- chips($('oDrone'),RIGS.map(d=>({id:d.id,name:d.name,tag:`${d.cam}. ${d.tag}. ${Math.round(d.vmax*3.6)} km/h, ~${d.flight} min.`})),'rig','card',()=>{const d=rig();S.lens=Math.min(1,d.lens.length-1);if(d.fpv&&S.camera!=='solo')S.camera='solo';if(!d.iso.includes(S.iso))S.iso=d.iso[0]===400?800:d.iso[0];buildDrone();resetDrone();shotDefaults();autoExpose(false);planCheck()});
+ if(isArm())chips($('oDrone'),ARMRIGS.map(d=>({id:d.id,name:d.name,tag:`${d.car}. ${d.cam}. ${d.tag}.`})),'arm','card',()=>{buildDrone();resetDrone();planCheck();autoExpose(false)});else chips($('oDrone'),RIGS.map(d=>({id:d.id,name:d.name,tag:`${d.cam}. ${d.tag}. ${Math.round(d.vmax*3.6)} km/h, ~${d.flight} min.`})),'rig','card',()=>{const d=rig();S.lens=Math.min(1,d.lens.length-1);if(d.fpv&&S.camera!=='solo')S.camera='solo';if(!d.iso.includes(S.iso))S.iso=d.iso[0]===400?800:d.iso[0];buildDrone();resetDrone();shotDefaults();autoExpose(false);planCheck()});
  const c=rig();
  if(c.zoom){$('oLens').innerHTML=`<button class="chip sel" disabled>Zoom ${c.lens[0]}–${c.lens[1]} mm</button>`}
  else chips($('oLens'),c.lens.map((f,i)=>({id:i,name:(c.lp||'')+f+' mm'})),'lens','chip',()=>{G.f=c.lens[S.lens]},it=>P.flying&&it.id!==S.lens);
@@ -522,18 +586,23 @@ function renderSetup(){
  $('bAutoExp').onclick=()=>{autoExpose(false);renderSetup()};
  chips($('oFrame'),[{id:'169',name:'16:9'},{id:'239',name:'2.39:1 scope'},{id:'916',name:'9:16 vertical'},{id:'off',name:'No frame lines'}],'frame','chip');
  chips($('oGsm'),[{id:0,name:'Gimbal tight'},{id:1,name:'Gimbal smooth'},{id:2,name:'Gimbal very smooth'}],'gsm','chip');
- chips($('oPilot'),[{id:'human',name:'You or a phone'},{id:'ai',name:'AI pilot'}].concat(REPLAY?[{id:'replay',name:`Re-fly take ${REPLAY.n}`}]:[]),'pilot','chip',()=>{ai.t=0;ai.wait=0});
- chips($('oCamOp'),[{id:'op',name:'Camera operator'},{id:'ai',name:'AI camera operator'},{id:'solo',name:'Pilot runs camera'}].concat(REPLAY?[{id:'replay',name:`Re-run take ${REPLAY.n} camera`}]:[]),'camera','chip',()=>{G.panW=G.yaw;G.panRel=wrapA(G.yaw-P.yaw)},it=>c.fpv&&it.id!=='solo');
- $('crewNote').textContent=c.fpv?'The cinelifter is a one-person job: the camera is fixed to the frame, so the pilot frames every shot.'
+ chips($('oPilot'),[{id:'human',name:'You or a phone'},{id:'ai',name:isArm()?'AI driver':'AI pilot'}].concat(REPLAY&&!isArm()?[{id:'replay',name:`Re-fly take ${REPLAY.n}`}]:[]),'pilot','chip',()=>{ai.t=0;ai.wait=0});
+ chips($('oCamOp'),(isArm()?[{id:'op',name:'Head operator'},{id:'ai',name:'AI head operator'}]:[{id:'op',name:'Camera operator'},{id:'ai',name:'AI camera operator'},{id:'solo',name:'Pilot runs camera'}]).concat(REPLAY&&!isArm()?[{id:'replay',name:`Re-run take ${REPLAY.n} camera`}]:[]),'camera','chip',()=>{G.panW=G.yaw;G.panRel=wrapA(G.yaw-P.yaw)},it=>c.fpv&&it.id!=='solo');
+ $('crewNote').textContent=isArm()?`Real camera cars carry three people: a driver, an arm technician who swings and booms the crane, and an operator on the Flight Head. ${S.pilot==='ai'?'The AI driver holds the set-up gap and lane. ':''}${S.armOp==='ai'?'The AI arm technician flies the arm to each shot. ':''}The head is gyro-stabilised: pan holds its heading while the car turns.`:c.fpv?'The cinelifter is a one-person job: the camera is fixed to the frame, so the pilot frames every shot.'
   :`${S.pilot==='ai'?'The AI flies the selected shot and picks its own flight mode. ':''}${S.camera==='op'?'Free mode: the gimbal holds its heading while the aircraft turns.':S.camera==='ai'?'The AI operator frames with lead room, rides the zoom and keeps exposure in range.':'Follow mode: the camera turns with the aircraft. Tilt with the dial or I / K.'}`;
- chips($('oShot'),SHOTS.map((x,i)=>({id:i,name:x.name})),'shot','chip',()=>{shotDefaults();planCheck();ai.t=0});
+ const arm_=isArm();$('lblPilot').textContent=arm_?'Driver':'Pilot';$('lblCam').textContent=arm_?'Head':'Camera';$('lblArm').hidden=$('oArmOp').hidden=!arm_;
+ if(arm_)chips($('oArmOp'),[{id:'human',name:'You or a phone'},{id:'ai',name:'AI arm technician'}],'armOp','chip');
+ $('oSide').parentElement.hidden=arm_;$('pd').parentElement.hidden=arm_;$('ph').parentElement.hidden=arm_;$('keysArm').hidden=!arm_;$('keysDrone').hidden=arm_;
+ $('appTitle').textContent=arm_?'Camera car simulator · Russian Arm':'Drone filming simulator';$('appSub').textContent=arm_?'A gyro-stabilised crane on a camera car, with a remote head. Put a person or an AI in each seat (driver, arm, head), link phones by QR code, then run the shot. Training missions teach each seat.':'Pick a location, a subject and a cinema rig. Put a person or an AI in each seat, link phones by QR code, then fly the shot.';
+ $('capP').textContent=$('capP2').textContent=arm_?'Driver':'Pilot';$('capC').textContent=arm_?'Arm + head':'Camera';$('capC2').textContent=arm_?'Arm + head operator':'Camera operator';
+ chips($('oShot'),SHOTS.map((x,i)=>({id:i,name:x.name})),'shot','chip',()=>{shotDefaults();planCheck();ai.t=0;if(isArm()&&RUN.st!=='action'&&!P.crash)armReset()});
  chips($('oSide'),[{id:1,name:'Right of vehicle'},{id:-1,name:'Left of vehicle'}],'side','chip',()=>planCheck());
  chips($('oRuns'),[{id:true,name:'Runs between marks A→B'},{id:false,name:'Continuous loop'}],'runs','chip',()=>{buildVehicles();goRun('idle')});
  chips($('oVoice'),[{id:false,name:'Radio calls on screen'},{id:true,name:'Calls on screen + spoken'}],'voice','chip');
  $('pd').value=S.pd;$('pdV').textContent=S.pd+' m';$('ph').value=S.ph;$('phV').textContent=S.ph+' m';$('rl').value=S.rl;$('rlV').textContent=S.rl+' m';
  renderPlan();
  $('spd').value=S.speed;$('spdV').textContent=S.speed+' km/h';$('wind').value=S.wind;$('windV').textContent=S.wind+' m/s';
- $('takes').innerHTML=takes.length?takes.map((t,i)=>`<li${t.circ?' class="circ"':''}><b>T${t.n}</b> ${esc(t.clip)} · ${esc(t.shot)} · TC ${esc(t.tcIn)} · ${t.dur}s · ${esc(t.lens)} T${t.T} ISO ${t.iso} ${t.nd?'ND'+t.nd:''} · <b>${t.score}</b> · ${esc(t.notes)}<br><button data-ci="${i}">${t.circ?'Circled':'Circle'}</button>${t.path&&t.path.length?`<button data-rf="${i}">Re-fly this take</button>`:''}<input data-tn="${i}" placeholder="Your notes for this take" value="${esc(t.memo||'')}"></li>`).join(''):'<li>No takes yet.</li>';
+ $('takes').innerHTML=takes.length?takes.map((t,i)=>`<li${t.circ?' class="circ"':''}><b>T${t.n}</b> ${esc(t.clip)} · ${esc(t.shot)} · TC ${esc(t.tcIn)} · ${t.dur}s · ${esc(t.lens)} T${t.T} ISO ${t.iso} ${t.nd?'ND'+t.nd:''} · <b>${t.score}</b> · ${esc(t.notes)}<br><button data-ci="${i}">${t.circ?'Circled':'Circle'}</button>${t.path&&t.path.length&&!(t.snap&&t.snap.plat==='arm')?`<button data-rf="${i}">Re-fly this take</button>`:''}<input data-tn="${i}" placeholder="Your notes for this take" value="${esc(t.memo||'')}"></li>`).join(''):'<li>No takes yet.</li>';
  $('takes').querySelectorAll('[data-ci]').forEach(b=>b.onclick=()=>{const t=takes[+b.dataset.ci];t.circ=!t.circ;saveTakes();renderSetup()});
  $('takes').querySelectorAll('[data-rf]').forEach(b=>b.onclick=()=>reflyTake(+b.dataset.rf));
  $('takes').querySelectorAll('[data-tn]').forEach(b=>b.oninput=()=>{takes[+b.dataset.tn].memo=b.value;saveTakes()});
@@ -558,7 +627,8 @@ const toggleSetup=o=>{$('setup').classList.toggle('open',o??!setupOpen());if(set
 let shownPhones=false;const togglePhones=o=>{$('phones').classList.toggle('open',o??!$('phones').classList.contains('open'));if($('phones').classList.contains('open'))drawQR()};
 $('bPhones').onclick=()=>togglePhones(true);$('bPhonesDone').onclick=()=>togglePhones(false);
 $('fly').onclick=()=>{toggleSetup(false);const now=performance.now();if(!shownPhones&&!(phone.pilot&&now-phone.pilot.at<3000)&&!(phone.camera&&now-phone.camera.at<3000)&&(S.pilot!=='ai'||S.camera!=='ai')){shownPhones=true;togglePhones(true)}};$('bSetup').onclick=()=>toggleSetup(true);
-$('bView').onclick=()=>cmd('view');$('bBrief').onclick=()=>nextBrief();
+$('bView').onclick=()=>cmd('view');$('bTrain').onclick=()=>toggleTrain(true);$('trClose').onclick=()=>toggleTrain(false);$('misQuit').onclick=()=>{misQuit();toast('Mission ended')};
+$('mrRetry').onclick=()=>startMission(MIS.i);$('mrNext').onclick=()=>startMission(MIS.i+1);$('mrList').onclick=()=>{$('misRes').hidden=true;toggleTrain(true)};$('mrFree').onclick=()=>{$('misRes').hidden=true;toggleSetup(true)};$('bBrief').onclick=()=>nextBrief();
 
 /* ---- session code, QR and link ---- */
 const AL='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -587,7 +657,7 @@ async function connectNet(){
  if(n.taken){code=newCode();drawQR();return connectNet()}
  NET=n;
  n.on('pi',d=>{if(d&&typeof d==='object')phone.pilot={d:{lx:num(d.lx),ly:num(d.ly),rx:num(d.rx),ry:num(d.ry),tl:num(d.tl)},at:performance.now()}});
- n.on('ca',d=>{if(d&&typeof d==='object'){const was=phone.camera&&performance.now()-phone.camera.at<1500;phone.camera={d:{px:num(d.px),py:num(d.py),z:num(d.z)},at:performance.now()};if(!was&&S.camera==='solo'&&!rig().fpv){S.camera='op';G.panW=G.yaw;toast('Camera operator linked')}}});
+ n.on('ca',d=>{if(d&&typeof d==='object'){const was=phone.camera&&performance.now()-phone.camera.at<1500;phone.camera={d:{px:num(d.px),py:num(d.py),z:num(d.z),ax:num(d.ax),ay:num(d.ay),te:num(d.te)},at:performance.now()};if(!was&&S.camera==='solo'&&!rig().fpv&&!isArm()){S.camera='op';G.panW=G.yaw;toast('Camera operator linked')}}});
  n.on('cmd',d=>{if(!d||typeof d!=='object'||typeof d.c!=='string')return;const id=String(d.id||'');if(id&&seen.has(id))return;seen.add(id);if(seen.size>300)seen.clear();cmd(d.c.slice(0,12),d.v,true)});
  if(n.kind==='peer'){n.onHello=()=>{};
   $('netNote').textContent=n.err?'Link service problem ('+n.err+'). Try New code.':'Phone link ready. Phones and this screen both need internet.'}
@@ -888,11 +958,11 @@ function carModel(color,kind){
  const trim=new THREE.MeshStandardMaterial({color:0x0c0d0f,roughness:.55}),tire=new THREE.MeshStandardMaterial({color:0x121212,roughness:.93}),rim=new THREE.MeshStandardMaterial({color:0xbfc3c8,metalness:.95,roughness:.2});
  const ext=(pts,depth,bev)=>{const sh=new THREE.Shape();sh.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++){const p=pts[i];p.length===4?sh.quadraticCurveTo(p[0],p[1],p[2],p[3]):sh.lineTo(p[0],p[1])}
   const geo=new THREE.ExtrudeGeometry(sh,{depth:depth-bev*2,bevelEnabled:true,bevelThickness:bev,bevelSize:bev,bevelSegments:4,curveSegments:16});geo.translate(0,0,-(depth-bev*2)/2);geo.rotateY(-Math.PI/2);return geo};
- const lower=suv?[[-l,.4],[-l,1.02],[-l+.04,1.12,-l+.3,1.13],[l-.55,1.1],[l-.02,1.06,l,.76],[l,.4]]
+ const lower=suv?[[-l+.02,.36],[-l-.03,.62],[-l-.04,.98],[-l-.02,1.1,-l+.18,1.12],[.95,1.14],[1.75,1.12,l-.04,.92],[l+.04,.8,l+.03,.56],[l-.04,.36]]
   :[[-l,.3],[-l,.66],[-l+.12,.8,-l+.7,.82],[-.5,.86],[.95,.86],[l-.32,.74],[l+.02,.7,l,.5],[l,.3]];
- const cab=suv?[[-l+.22,1.1],[-l+.3,1.74],[.95,1.75],[1.28,1.72,1.62,1.12]]:[[-1.38,.84],[-.95,1.16,-.32,1.19],[.22,1.18],[.58,1.15,1.02,.86]];
+ const cab=suv?[[-l+.16,1.08],[-l+.34,1.6],[-l+.42,1.74,-l+.78,1.76],[.42,1.77],[.72,1.76,1.42,1.1]]:[[-1.38,.84],[-.95,1.16,-.32,1.19],[.22,1.18],[.58,1.15,1.02,.86]];
  const lo=new THREE.Mesh(ext(lower,W*.94,.06),paint),gl=new THREE.Mesh(ext(cab,W*(suv?.88:.8),.05),glass);body.add(lo,gl);
- const roof=new THREE.Mesh(ext(suv?[[-l+.32,1.7],[.92,1.7],[.92,1.79],[-l+.32,1.79]]:[[-.9,1.14],[.2,1.15],[.2,1.2],[-.9,1.19]],W*(suv?.84:.74),.03),paint);body.add(roof);
+ const roof=new THREE.Mesh(ext(suv?[[-l+.5,1.72],[.5,1.72],[.62,1.79,.38,1.81],[-l+.62,1.81],[-l+.42,1.8,-l+.5,1.72]]:[[-.9,1.14],[.2,1.15],[.2,1.2],[-.9,1.19]],W*(suv?.84:.74),.03),paint);body.add(roof);
  const sk=new THREE.Mesh(new THREE.BoxGeometry(W*.9,.12,L*.86),trim);sk.position.y=suv?.42:.3;body.add(sk);
  const hl=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xfff2dc,emissiveIntensity:2.6}),tl=new THREE.MeshStandardMaterial({color:0x330000,emissive:0xff1a10,emissiveIntensity:1.2});
  const yl=suv?.98:.66;for(const x of[-1,1]){const h=new THREE.Mesh(new THREE.BoxGeometry(.42,.1,.06),hl);h.position.set(x*W*.32,yl,l+.03);const t=new THREE.Mesh(new THREE.BoxGeometry(.46,.09,.06),tl);t.position.set(x*W*.32,yl+.04,-l-.03);body.add(h,t)}
@@ -922,7 +992,7 @@ const subj={p:null,h:null,vel:null,len:4.5};
 function updateVehicles(dt){
  const top=Math.min(S.speed,S.subj==='boat'?95:999)/3.6;
  VEH.forEach((v,i)=>{const P_=v.kind==='boat'?BOAT:PATH;
-  if(i===0){const kin=KIN[v.kind==='boat'?'boat':v.kind==='suv'?'suv':'car'],prev=v.v;
+  if(i===0){const k0=KIN[v.kind==='boat'?'boat':v.kind==='suv'?'suv':'car'],kin=isArm()?{acc:Math.min(k0.acc,3.8),dec:k0.dec}:k0,prev=v.v;
    if(S.runs&&v.rs!=='go'){v.v=0;if(v.rs==='hold')v.s=RUNP.sA;v.brake=true}
    else{const here=pathAt(P_,v.s),ahead=pathAt(P_,v.s+Math.max(8,v.v*1.2)),rem=S.runs?RUNP.sB-v.s:1e9;
     const lim=Math.min(top,here.vl,ahead.vl*1.05,Math.sqrt(Math.max(0,2*kin.dec*.8*rem)));
@@ -945,6 +1015,9 @@ function updateVehicles(dt){
 /* ---- aircraft ---- */
 let rotors=[],armL,armR;
 function buildDrone(){
+ SHOTS=isArm()?ARMSHOTS:DSHOTS;if(S.shot>=SHOTS.length)S.shot=0;
+ if(isArm()){if(droneObj)droneObj.visible=false;D=rig();buildArmRig();G.f=clamp(G.f||D.lens[0],D.lens[0],D.lens[1]);if(!D.iso.includes(S.iso))S.iso=800;return}
+ if(ARM.grp){scene.remove(ARM.grp);disposeGroup(ARM.grp);ARM.grp=null}if(ARM.rigW){scene.remove(ARM.rigW);disposeGroup(ARM.rigW);ARM.rigW=null}
  if(droneObj){scene.remove(droneObj);disposeGroup(droneObj)}
  D=rig();const s=D.size,g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:D.col}),dk=new THREE.MeshStandardMaterial({color:0x111111});rotors=[];
  const body=new THREE.Mesh(new THREE.BoxGeometry(.42*s,.18*s,.72*s),m);g.add(body);
@@ -964,13 +1037,13 @@ function buildDrone(){
  g.traverse(o=>o.layers.set(1));droneObj=g;scene.add(g);
  S.lens=clamp(S.lens,0,D.lens.length-1);G.f=D.zoom?50:D.lens[S.lens];
 }
-function resetDrone(){if(!P.pos||!D)return;P.pos.copy(P.home);P.pos.y=groundH(P.home.x,P.home.z)+legH();P.vel.set(0,0,0);P.aAct.set(0,0,0);P.yaw=P.homeYaw;P.yr=0;P.pa=P.ra=0;P.flying=P.armed=false;P.auto=null;P.crash=0;P.bat=1;
+function resetDrone(){if(!P.pos||!D)return;if(isArm()){armReset();return}P.pos.copy(P.home);P.pos.y=groundH(P.home.x,P.home.z)+legH();P.vel.set(0,0,0);P.aAct.set(0,0,0);P.yaw=P.homeYaw;P.yr=0;P.pa=P.ra=0;P.flying=P.armed=false;P.auto=null;P.crash=0;P.bat=1;
  G.tilt=G.tiltT=(D.fpv?20:-8)*D2R;G.panRel=0;G.panW=G.yaw=P.yaw;ai.t=0;ai.wait=0;if(VEH[0]&&S.runs){VEH[0].rs='hold';VEH[0].s=RUNP.sA}if(typeof RUN!=='undefined')goRun('idle')}
 const legH=()=>.3*(D?D.size:1)+.06;
 function wrapA(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a}
 
 /* ---- input ---- */
-const keys=new Set(),ks={thr:0,yaw:0,pit:0,rol:0,pan:0,tilt:0,zoom:0};let gpPrev=[[],[]];
+const keys=new Set(),ks={thr:0,yaw:0,pit:0,rol:0,pan:0,tilt:0,zoom:0,tel:0};let gpPrev=[[],[]];
 addEventListener('keydown',e=>{
  if(e.target&&e.target.closest&&e.target.closest('input,textarea,select'))return;
  if(e.code==='Tab'){e.preventDefault();toggleSetup();return}
@@ -978,7 +1051,7 @@ addEventListener('keydown',e=>{
  if($('phones').classList.contains('open')){if(e.code==='Escape'||e.code==='Enter')togglePhones(false);return}
  if(setupOpen()){if(e.code==='Escape'||e.code==='Enter')toggleSetup(false);return}
  keys.add(e.code);if(e.repeat)return;
- const c={KeyT:'takeoff',KeyH:'rth',KeyR:'rec',KeyC:'center',KeyV:'view',KeyG:'grid',Digit1:['mode',0],Digit2:['mode',1],Digit3:['mode',2],KeyB:'brief',Space:'ready',BracketLeft:['lens',-1],BracketRight:['lens',1],Digit9:['iris',1],Digit0:['iris',-1],KeyY:'iso',KeyN:['nd',1],KeyM:['nd',-1],KeyP:'aipilot'}[e.code];
+ const c={KeyT:'takeoff',KeyH:'rth',KeyR:'rec',KeyC:'center',KeyV:'view',KeyG:'grid',Digit1:['mode',0],Digit2:['mode',1],Digit3:['mode',2],KeyB:'brief',Space:'ready',BracketLeft:['lens',-1],BracketRight:['lens',1],Digit9:['iris',1],Digit0:['iris',-1],KeyY:'iso',KeyN:['nd',1],KeyM:['nd',-1],KeyP:'aipilot',KeyF:'cruise',KeyE:'aiarm'}[e.code];
  if(c){Array.isArray(c)?cmd(c[0],c[1]):cmd(c)}
  if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
@@ -989,7 +1062,9 @@ function readInputs(dt){
  const ramp=(k,t)=>{ks[k]+=clamp(t-ks[k],-dt*3.5,dt*3.5)};
  ramp('thr',kax('KeyW','KeyS'));ramp('yaw',kax('KeyD','KeyA'));ramp('pit',kax('ArrowUp','ArrowDown'));ramp('rol',kax('ArrowRight','ArrowLeft'));
  ramp('pan',kax('KeyL','KeyJ'));ramp('tilt',kax('KeyI','KeyK'));ramp('zoom',kax('KeyO','KeyU'));
- if(setupOpen())for(const k in ks)ks[k]=0;
+ ramp('tel',kax('KeyX','KeyZ'));
+ if(setupOpen()||!$('train').hidden)for(const k in ks)ks[k]=0;
+ if(isArm())return armInputs();
  const I={thr:ks.thr,yaw:ks.yaw,pit:ks.pit,rol:ks.rol,pan:ks.pan,tilt:ks.tilt,zoom:ks.zoom};
  let pads=[];try{pads=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(Boolean)}catch(e){}
  pads.slice(0,2).forEach((gp,n)=>{const a=gp.axes.map(dz),b=gp.buttons.map(x=>x.pressed),bv=gp.buttons.map(x=>x.value||0);const edge=i=>b[i]&&!gpPrev[n][i];
@@ -1003,8 +1078,29 @@ function readInputs(dt){
  for(const k in I)I[k]=expo(clamp(I[k],-1,1));
  if(S.pilot!=='human'&&Math.max(Math.abs(I.pit),Math.abs(I.rol),Math.abs(I.thr))>.6&&P.flying){S.pilot='human';toast('You have control');save()}
  return I}
+function armInputs(){
+ const A={gas:ks.thr,lane:ks.yaw,swing:ks.rol,boom:ks.pit,tele:ks.tel,pan:ks.pan,tilt:ks.tilt,zoom:ks.zoom};
+ let pads=[];try{pads=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(Boolean)}catch(e){}
+ pads.slice(0,2).forEach((gp,n)=>{const a=gp.axes.map(dz),b=gp.buttons.map(x=>x.pressed),bv=gp.buttons.map(x=>x.value||0);const edge=i=>b[i]&&!gpPrev[n][i];
+  if(n===0){A.gas+=-(a[1]||0);A.lane+=a[0]||0;A.swing+=a[2]||0;A.boom+=-(a[3]||0);A.tele+=(bv[7]||0)-(bv[6]||0);A.zoom+=(b[5]?1:0)-(b[4]?1:0);
+   if(edge(0))cmd('cruise');if(edge(2))cmd('rec');if(edge(3))cmd('view');if(edge(9))toggleSetup();if(edge(8))cmd('center')}
+  else{A.pan+=a[0]||0;A.tilt+=-(a[1]||0);A.zoom+=(b[5]?1:0)-(b[4]?1:0)+(-(a[3]||0));if(edge(2))cmd('rec');if(edge(3))cmd('center')}
+  gpPrev[n]=b});
+ const now=performance.now(),pp=phone.pilot&&now-phone.pilot.at<700?phone.pilot.d:null,pc=phone.camera&&now-phone.camera.at<700?phone.camera.d:null;
+ if(pp){A.gas+=pp.ly;A.lane+=pp.rx+pp.lx}
+ if(pc){A.pan+=pc.px;A.tilt+=pc.py;A.zoom+=pc.z;A.swing+=pc.ax||0;A.boom+=pc.ay||0;A.tele+=pc.te||0}
+ for(const k in A)A[k]=expo(clamp(A[k],-1,1));
+ if(S.pilot==='ai'&&(Math.abs(A.gas)>.6||Math.abs(A.lane)>.6)){S.pilot='human';toast('You are driving');save()}
+ if(S.armOp==='ai'&&Math.max(Math.abs(A.swing),Math.abs(A.boom),Math.abs(A.tele))>.6){S.armOp='human';toast('You have the arm');save()}
+ return A}
 function cmd(c,v,remote){
  const r=rig();
+ if(isArm()){
+  if(c==='takeoff'||c==='cruise'){ARM.cruise=!ARM.cruise;ARM.cg=clamp(ARM.gap,-20,30);toast(ARM.cruise?`Cruise on: holding ${ARM.cg>=0?'+':''}${ARM.cg.toFixed(0)} m on the hero car`:'Cruise off');return}
+  if(c==='rth'||c==='mode'||c==='gspeed'&&false)return;
+  if(c==='aiarm'){S.armOp=S.armOp==='ai'?'human':'ai';toast(S.armOp==='ai'?'AI arm technician has the arm':'You have the arm');save();if(setupOpen()&&!remote)renderSetup();return}
+  if(c==='aipilot'){S.pilot=S.pilot==='ai'?'human':'ai';toast(S.pilot==='ai'?'AI driver has the car':'You are driving');save();if(setupOpen()&&!remote)renderSetup();return}
+ }
  if(c==='takeoff'){if(P.crash)return;if(!P.flying){P.armed=P.flying=true;P.auto='takeoff';toast('Motors on · taking off')}else{P.auto='land';toast('Landing')}}
  else if(c==='rth'){if(P.flying){P.auto='rth';toast('Returning home')}}
  else if(c==='rec'){rec?stopRec():startRec()}
@@ -1022,7 +1118,7 @@ function cmd(c,v,remote){
  else if(c==='iso'){const L=r.iso,i=L.indexOf(S.iso);S.iso=L[(i+1)%L.length];toast('ISO '+S.iso);save()}
  else if(c==='nd'){if(P.flying&&!r.ndFlight){toast('ND filters are changed on the ground on this rig');return}const L=[0,2,3,4,5,6,7,8,9];S.nd=L[clamp(L.indexOf(S.nd)+(v>0?1:-1),0,L.length-1)];toast(S.nd?'ND '+S.nd+' stops':'ND clear');save()}
  if(setupOpen()&&!remote)renderSetup()}
-function nextBrief(first){if(!first){S.shot=(S.shot+1)%SHOTS.length;shotDefaults();planCheck();say('AD',`Next set-up: ${shotName()}.`);if(S.runs&&!['idle','swap'].includes(RUN.st)){if(rec)stopRec();if(VEH[0]){VEH[0].rs='hold'}goRun(P.flying?'position':'idle')}}ai.t=0}
+function nextBrief(first){if(!first){S.shot=(S.shot+1)%SHOTS.length;shotDefaults();planCheck();if(isArm()&&ARM.v<.5&&!P.crash)armToOne();say('AD',`Next set-up: ${shotName()}.`);if(S.runs&&!['idle','swap'].includes(RUN.st)){if(rec)stopRec();if(VEH[0]){VEH[0].rs='hold'}goRun(P.flying?'position':'idle')}}ai.t=0}
 
 /* ---- radio calls ---- */
 const comms=[];
@@ -1042,7 +1138,7 @@ function geom(t){const sh=SHOTS[S.shot].id,d=S.pd,h=S.ph,sd=S.side,e=x=>sstep(0,
  if(sh==='flyover')return{a:Math.max(d-11*t,-45),b:0,u:h};
  if(sh==='pullback')return{a:lerp(8,d,e(t/12)),b:sd*2,u:lerp(2.5,h,e(t/12))};
  return{a:d*.15,b:sd*d,u:h}}
-function placeShot(t,p,h,out){const g=geom(t),x=p.x+h.x*g.a-h.z*g.b,z=p.z+h.z*g.a+h.x*g.b;out.set(x,floorAt(x,z)+g.u,z);return g}
+function placeShot(t,p,h,out){if(S.plat==='arm')return armPlace(t,p,h,out);const g=geom(t),x=p.x+h.x*g.a-h.z*g.b,z=p.z+h.z*g.a+h.x*g.b;out.set(x,floorAt(x,z)+g.u,z);return g}
 const vehKind=()=>S.subj==='boat'?'boat':(S.subj==='suv'||S.subj==='convoy')?'suv':'car';
 const vehPath=()=>S.subj==='boat'&&BOAT?BOAT:PATH;
 
@@ -1070,6 +1166,7 @@ function planCheck(){
  let f=sh.frac*avgD*(D.sw)/Math.max(len,1)*.75;let li=0;
  if(D.zoom)f=clamp(f,D.lens[0],D.lens[1]);else{li=D.lens.reduce((bi,x,k)=>Math.abs(Math.log(x/f))<Math.abs(Math.log(D.lens[bi]/f))?k:bi,0);f=D.lens[li]}
  const kmh=x=>Math.round(x*3.6),L=[],W=(w,t)=>L.push({w,t});
+ if(isArm()){armPlanLines(L,W,maxV,hits,dur,rl,f);const A=pathAt(VP,RUNP.sA),B=pathAt(VP,RUNP.sB);PLAN={track:tr,perTake:0,lensIdx:0,lensF:f,F:tr[0]?{x:tr[0][0],z:tr[0][1]}:null,A:still?null:{x:A.x,z:A.z},B:still?null:{x:B.x,z:B.z},lines:L,dur};renderPlanOut();return}
  W(0,`Run ${Math.round(rl)} m · about ${Math.round(dur)} s of action · aircraft needs up to ${kmh(maxV)} km/h`);
  if(maxV>D.vmax*.95)W(1,`Too fast for the ${D.name} (${kmh(D.vmax)} km/h max). Slow the vehicle, stand further off on a longer lens, or use the cinelifter.`);
  else if(maxV>D.vmax*.65*.85)W(D.sense?1:0,`Needs Sport mode${D.sense?': obstacle sensing is off, so brief extra clearance.':'.'}`);
@@ -1091,27 +1188,28 @@ let planTO=0;function renderPlan(){if(!renderer)return;clearTimeout(planTO);plan
 const RUN={st:'idle',t:0,take:0,clip:0,swap:0,batN:1,f:{}};
 function goRun(st){RUN.st=st;RUN.t=0;RUN.f={};if(st==='roll'||st==='idle')RUN.actAt=null}
 const aiCamOn=()=>!D.fpv&&(S.camera==='ai'||S.camera==='replay'||(S.camera==='solo'&&S.pilot!=='human'));
-const firstDist=()=>{if(!AT)return 99;if(S.pilot==='replay'&&REPLAY&&REPLAY.path.length){const s=sampleAt(REPLAY.path,0);AT.set(s[1],s[2],s[3])}else{placeShot(0,subj.p,subj.h,AT);safeTarget(AT)}return AT.distanceTo(P.pos)};
+const firstDist=()=>{if(isArm())return armFirstDist();if(!AT)return 99;if(S.pilot==='replay'&&REPLAY&&REPLAY.path.length){const s=sampleAt(REPLAY.path,0);AT.set(s[1],s[2],s[3])}else{placeShot(0,subj.p,subj.h,AT);safeTarget(AT)}return AT.distanceTo(P.pos)};
 function statusText(){const ai_=S.pilot!=='human';
  if(!S.runs)return rec?'ROLLING':'LOOP';
- return{idle:P.flying?'AIRBORNE':ai_?'PRE-FLIGHT':'TAKE OFF (T)',position:ai_?'TO FIRST POSITION':'FIRST POSITION · SPACE WHEN READY',standby:'STAND BY',roll:rec?'ROLLING':'ROLL CAMERA (R)',speed:'ROLLING',action:'ACTION',tail:'CUT',reset:'BACK TO ONE',swap:'BATTERY SWAP'}[RUN.st]||''}
+ return{idle:isArm()?(S.pilot==='human'?'ENGINE RUNNING':'CREW ON THE WAY'):P.flying?'AIRBORNE':ai_?'PRE-FLIGHT':'TAKE OFF (T)',position:ai_?'TO FIRST POSITION':'FIRST POSITION · SPACE WHEN READY',standby:'STAND BY',roll:rec?'ROLLING':'ROLL CAMERA (R)',speed:'ROLLING',action:'ACTION',tail:'CUT',reset:'BACK TO ONE',swap:'BATTERY SWAP'}[RUN.st]||''}
 function director(dt){
- if(!S.runs)return;RUN.t+=dt;const L=VEH[0],F=RUN.f;
+ if(!S.runs||(MIS.on&&MIS.park))return;RUN.t+=dt;const L=VEH[0],F=RUN.f;
  if(RUN.st==='idle'){
   if(aiCamOn()&&!P.flying&&!D.zoom&&!F.lens&&S.lens!==PLAN.lensIdx){F.lens=1;S.lens=PLAN.lensIdx;G.f=D.lens[S.lens];say('CAM',`Going on the ${lensLbl()} for this set-up.`)}
+  if(isArm()&&!F.brief&&RUN.t>.5&&!setupOpen()){F.brief=1;say('AD',`Set-up: ${shotName()}. ${SHOTS[S.shot].desc}.${S.pilot==='human'?' Driver, take us to one.':''}`)}
   if(!F.brief&&RUN.t>.5&&!P.flying&&!setupOpen()){F.brief=1;say('AD',`Set-up: ${shotName()}, ${S.pd} m off, ${S.ph} m up. ${S.pilot!=='human'?'':'Pilot, launch when ready.'}`)}
   if(P.flying&&!P.auto){goRun('position');if(S.pilot==='human')say('AD','Take it to first position, F on the map. Call ready.')}}
  else if(RUN.st==='position'){
   if(!P.flying){goRun('idle');return}
-  if(S.pilot!=='human'&&RUN.t>2&&firstDist()<4&&P.vel.length()<1.2){say('PIC',`First position, holding at ${Math.round(P.alt)} metres.`);goRun('standby')}}
+  if(S.pilot!=='human'&&RUN.t>2&&firstDist()<4&&P.vel.length()<1.2){say(isArm()?'DRV':'PIC',isArm()?'Camera car on its mark.':`First position, holding at ${Math.round(P.alt)} metres.`);goRun('standby')}}
  else if(RUN.st==='standby'){
   if(!F.c){F.c=1;if(aiCamOn()){autoExpose(true);say('CAM',`Framed up. ${lensLbl()}, T${IRIS[S.iris]}, ISO ${S.iso}${S.nd?', ND '+S.nd:''}. Exposure ${expErr>=0?'+':''}${expErr.toFixed(1)}.`)}}
   if(RUN.t>2.6){say('AD',`Stand by. Take ${RUN.take+1}. Roll camera.`);goRun('roll')}}
  else if(RUN.st==='roll'){
-  if(aiCamOn()&&!rec&&RUN.t>.7)startRec();
+  if((aiCamOn()||MIS.on)&&!rec&&RUN.t>.7)startRec();
   if(rec){say('CAM',`Rolling. ${clipName()}.`);goRun('speed')}else if(RUN.t>9&&!F.nag){F.nag=1;say('AD','Camera, we need you rolling.')}}
  else if(RUN.st==='speed'){
-  if(RUN.t>1.6){RUN.take++;RUN.actAt=clock;say('AD','And… action vehicle!');if(L){L.rs='go';setTimeout(()=>say('VEH','Car one moving.'),500)}say('PIC','Moving.');ai.t=0;goRun('action')}}
+  if(RUN.t>1.6){RUN.take++;RUN.actAt=clock;say('AD','And… action vehicle!');if(L){L.rs='go';setTimeout(()=>say('VEH','Car one moving.'),500)}say(isArm()?'DRV':'PIC',isArm()?'Rolling with you.':'Moving.');ai.t=0;goRun('action')}}
  else if(RUN.st==='action'){
   if(!P.flying){say('AD','Cut, cut! Aircraft down.');if(rec)stopRec('Aborted, aircraft down');goRun('reset');return}
   if(L&&L.rs==='go'&&!F.speed&&L.v*3.6>=S.speed*.92){F.speed=1;say('VEH','At speed.')}
@@ -1119,7 +1217,7 @@ function director(dt){
  else if(RUN.st==='tail'){if(RUN.t>1.5){if(rec&&aiCamOn())stopRec();say('AD','Reset. Back to one.');goRun('reset')}}
  else if(RUN.st==='reset'){
   if(rec&&RUN.t>5)stopRec();
-  if(RUN.t>3&&L&&L.rs!=='hold'){L.rs='hold';L.s=RUNP.sA;say('VEH','Car one back at one.')}
+  if(RUN.t>3&&L&&L.rs!=='hold'){L.rs='hold';L.s=RUNP.sA;say('VEH','Car one back at one.');if(isArm()&&!P.crash){armToOne();say('DRV','Camera car back to one.')}}
   if(RUN.t>4.5){if(P.flying&&P.bat<PLAN.perTake+.3){say('PIC',`Battery ${Math.round(P.bat*100)}%. Not enough for another take, landing for a swap.`);if(S.pilot!=='human')cmd('rth');goRun('swap')}
    else goRun(P.flying?'position':'idle')}}
  else if(RUN.st==='swap'){
@@ -1136,9 +1234,9 @@ function stopRec(why){if(!rec)return;rec=false;if(recT<1.5){toast('Take too shor
  const T=sc.t||1,inF=sc.inF/T,score=Math.round(100*(.5*inF+.2*sc.comp/T+.15*Math.max(0,1-sc.jerk/T)+.15*sc.exp/T)),N=[];
  if(why)N.push(why);if(inF<.95)N.push(`Subject out of frame ${Math.round((1-inF)*100)}%`);
  const ev=sc.expS/T;if(Math.abs(ev)>.7)N.push(`${ev>0?'Over':'Under'} ~${Math.abs(ev).toFixed(1)} stops`);
- if(sc.jerk/T>.25)N.push('Bumpy operating');if(sc.comp/T<.45&&inF>.5)N.push('Loose composition');if(sc.shake/T>.4)N.push('Wind buffet visible');
+ if(sc.jerk/T>.25)N.push('Bumpy operating');if(sc.comp/T<.45&&inF>.5)N.push('Loose composition');if(sc.shake/T>.4&&!isArm())N.push('Wind buffet visible');if(sc.carIn>.5)N.push(`Camera car in shot ${sc.carIn.toFixed(1)} s`);
  const n=(takes[0]?.n||0)+1;
- takes.unshift({n,clip:sc.clip,shot:shotName(),tcIn:sc.tcIn,tcOut:todTC(),dur:recT.toFixed(1),lens:lensLbl(),T:IRIS[S.iris],iso:S.iso,nd:S.nd,score,notes:N.join('; ')||'Clean',circ:score>=85,path:sc.path,snap:{env:S.env,real:{...S.real},shot:S.shot,pd:S.pd,ph:S.ph,side:S.side,rl:S.rl,speed:S.speed,subj:S.subj,rig:S.rig,lens:S.lens,iso:S.iso,iris:S.iris,nd:S.nd,runs:S.runs},place:placeLabel()});takes=takes.slice(0,40);saveTakes();
+ takes.unshift({n,clip:sc.clip,shot:shotName(),tcIn:sc.tcIn,tcOut:todTC(),dur:recT.toFixed(1),lens:lensLbl(),T:IRIS[S.iris],iso:S.iso,nd:S.nd,score,notes:N.join('; ')||'Clean',circ:score>=85,path:sc.path,snap:{plat:S.plat,arm:S.arm,env:S.env,real:{...S.real},shot:S.shot,pd:S.pd,ph:S.ph,side:S.side,rl:S.rl,speed:S.speed,subj:S.subj,rig:S.rig,lens:S.lens,iso:S.iso,iris:S.iris,nd:S.nd,runs:S.runs},place:placeLabel()});takes=takes.slice(0,40);saveTakes();
  toast(`Take ${n} · ${sc.clip} · score ${score} · ${N.join('; ')||'clean'}`);if(setupOpen())renderSetup()}
 const lensLbl=()=>{const r=rig();return r.zoom?'Angénieux '+Math.round(G.f)+' mm':(r.lp||'')+r.lens[S.lens]+' mm'};
 let tt=0;const toast=m=>{const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3200)};
@@ -1432,7 +1530,7 @@ function reflyTake(i){const t=takes[i];if(!t||!t.path||!t.path.length){toast('Th
  REPLAY={n:t.n,path:t.path};S.pilot='replay';if(!rig().fpv)S.camera='replay';save();rebuild();planCheck();toast(`Re-flying take ${t.n}: same path, same gimbal moves`);toggleSetup(false)}
 /* ---- AI camera operator: anticipates, holds composition, ignores jitter ---- */
 const AIC={wy:0,wt:0,pb:null,pe:null,fb:0,fe:0,side:1};
-const COMP={chase:[0,-.08],side:[.33,0],orbit:[0,0],top:[0,0],reveal:[0,-.12],flyover:[0,0],pullback:[0,-.05],long:[.33,0]};
+const COMP={lead:[0,-.05],wheel:[0,0],swing:[0,0],rise:[0,-.1],chase:[0,-.08],side:[.33,0],orbit:[0,0],top:[0,0],reveal:[0,-.12],flyover:[0,0],pullback:[0,-.05],long:[.33,0]};
 function aiCamera(dt){
  const sid=SHOTS[S.shot].id,ax=subj.p.x-camOp.position.x,ay=subj.p.y-.4-camOp.position.y,az=subj.p.z-camOp.position.z,hd=Math.hypot(ax,az);
  const brg=Math.atan2(-ax,-az),el=Math.atan2(ay,hd);
@@ -1441,7 +1539,7 @@ function aiCamera(dt){
  const cr=Math.cos(G.yaw)*subj.vel.x-Math.sin(G.yaw)*subj.vel.z;if(Math.abs(cr)>2)AIC.side=Math.sign(cr);
  const[cx,cy]=COMP[sid]||[0,0],vf=vfov()*D2R/2,hf=Math.atan(Math.tan(vf)*16/9);
  const lx=(sid==='side'||sid==='long')?-AIC.side*cx:cx;
- let yawT=brg+lx*hf,tiltT=el-cy*vf;if(sid==='top'&&hd<12){tiltT=-Math.PI/2;yawT=Math.atan2(-subj.h.x,-subj.h.z)}
+ let yawT=brg+lx*hf,tiltT=el-cy*vf;if(sid==='top'&&hd<12&&camOp.position.y-subj.p.y>2.5){tiltT=-Math.PI/2;yawT=Math.atan2(-subj.h.x,-subj.h.z)}
  const mx=[25,50,95][G.spd]*D2R,acc=[.8,1.4,2.4][G.spd];
  const ctrl=(cur,target,ff,key)=>{let e=wrapA(target-cur);const db=.35*D2R;e=Math.sign(e)*Math.max(0,Math.abs(e)-db);const want=clamp(ff+e*1.8,-mx,mx);AIC[key]+=clamp(want-AIC[key],-acc*dt,acc*dt);return AIC[key]};
  if(D.pan&&S.camera!=='solo')G.panW+=ctrl(G.panW,yawT,AIC.fb,'wy')*dt;
@@ -1450,6 +1548,278 @@ function aiCamera(dt){
  if(!rec&&Math.abs(expErr)>.35){ai.expT+=dt;if(ai.expT>1){ai.expT=0;autoExpose(P.flying)}}
 }
 
+/* ================= RUSSIAN ARM CAMERA CAR ================= */
+/* Camera car + gyro-stabilised telescopic crane arm + remote Flight Head.
+   Driver drives the car, arm operator swings / booms / telescopes, camera operator runs the head. */
+const ARM={s:0,v:0,am:0,lacc:0,lat:-1.8,latV:0,sw:0,swV:0,bo:0,boV:0,L:3,LV:0,cruise:false,cg:8,gap:0,pyaw:0,yr:0,grp:null,rigW:null,
+ fw:null,rt:null,carPos:null,pivot:null,tip:null,e:null,ev:null,ppos:null,inCar:0,grip:0};
+const isArm=()=>S.plat==='arm';
+function armT(){return S.runs?(RUN.actAt!=null&&(RUN.st==='action'||RUN.st==='tail')?clock-RUN.actAt:0):clock%24}
+function armShot(t){const sh=SHOTS[S.shot]||SHOTS[0];let ds=sh.ds,bo0=sh.bo*D2R;const sw0=sh.sw*D2R,L0=sh.L;
+ if(sh.id==='swing')ds=lerp(10,-16,sstep(0,16,t));
+ if(sh.id==='rise')bo0=lerp(-10,38,sstep(1.5,9,t))*D2R;
+ /* shots are designed on the U-Crane (pivot 2.15 m up, 0.25 m behind centre). Other arms keep the same lens position
+    relative to the hero car where their geometry allows, and the camera car moves to make up the difference */
+ const y0=2.15+Math.sin(bo0)*L0,h0=Math.cos(bo0)*L0,la0=Math.sin(sw0)*h0,al0=-.25+Math.cos(sw0)*h0,L=clamp(L0,D.Lmin,D.Lmax);
+ let bo=clamp(Math.asin(clamp((y0-D.ph)/L,-1,1)),D.bo[0]*D2R,D.bo[1]*D2R);bo=Math.max(bo,Math.asin(clamp((.65-D.ph)/L,-1,1)));
+ const h=Math.cos(bo)*L;let sw=sw0;
+ if(!sh.aim){const c=Math.cos(sw0)>=0?1:-1,la=clamp(la0,-h,h);sw=Math.atan2(la,c*Math.sqrt(Math.max(0,h*h-la*la)))}
+ if(D.swLim)sw=clamp(wrapA(sw),-D.swLim*D2R,D.swLim*D2R);
+ if(!sh.aim)ds+=al0-(D.pz+Math.cos(sw)*h);
+ return{ds,lane:sh.lane,sw,bo,L,aim:!!sh.aim}}
+/* boom tip and lens position from a car pose */
+function armTipFrom(cx,cy,cz,fx,fz,sw,bo,L,out){const rx=-fz,rz=fx,c=Math.cos(bo)*L,dx=fx*Math.cos(sw)+rx*Math.sin(sw),dz=fz*Math.cos(sw)+rz*Math.sin(sw);
+ return out.set(cx+fx*D.pz+dx*c,cy+D.ph+Math.sin(bo)*L-.3,cz+fz*D.pz+dz*c)}
+function armAim(px,pz,cx,cz,fx,fz){const rx=-fz,rz=fx,dx=px-(cx+fx*D.pz),dz=pz-(cz+fz*D.pz);let a=Math.atan2(dx*rx+dz*rz,dx*fx+dz*fz);if(D.swLim)a=clamp(a,-D.swLim*D2R,D.swLim*D2R);return a}
+/* where the lens would be for the current shot, relative to the subject (used by the planner and AI checks) */
+function armPlace(t,p,h,out){const o=armShot(t),rx=-h.z,rz=h.x,dl=o.lane-1.8,cx=p.x+h.x*o.ds+rx*dl,cz=p.z+h.z*o.ds+rz*dl;
+ const sw=o.aim?armAim(p.x,p.z,cx,cz,h.x,h.z):o.sw;armTipFrom(cx,p.y-1,cz,h.x,h.z,sw,o.bo,o.L,out);return{travel:false}}
+
+function buildArmRig(){
+ if(ARM.grp){scene.remove(ARM.grp);disposeGroup(ARM.grp);ARM.grp=null}
+ if(ARM.rigW){scene.remove(ARM.rigW);disposeGroup(ARM.rigW);ARM.rigW=null}
+ if(!ARM.fw){ARM.fw=new THREE.Vector3(0,0,1);ARM.rt=new THREE.Vector3(-1,0,0);ARM.carPos=new THREE.Vector3();ARM.pivot=new THREE.Vector3();ARM.tip=new THREE.Vector3();ARM.e=new THREE.Vector3();ARM.ev=new THREE.Vector3();ARM.ppos=new THREE.Vector3()}
+ const car=carModel(0x07080a,'suv');
+ car.traverse(o=>{if(o.isMesh&&o.material&&o.material.isMeshPhysicalMaterial&&o.material.color.getHex()===0x07080a){o.material.roughness=.5;o.material.clearcoat=.35;o.material.clearcoatRoughness=.3;o.material.metalness=.1;o.material.envMapIntensity=.45}});
+ const dk=new THREE.MeshStandardMaterial({color:0x16181b,roughness:.42,metalness:.75}),al=new THREE.MeshStandardMaterial({color:0x9aa0a6,roughness:.3,metalness:.92}),
+  orange=new THREE.MeshStandardMaterial({color:0xe0521f,roughness:.45,metalness:.35}),rub=new THREE.MeshStandardMaterial({color:0x0b0b0c,roughness:.9});
+ const bx=(w,h,d,m,x,y,z,par)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);(par||car).add(b);return b};
+ if(D.pz<1){bx(1.72,.07,2.5,dk,0,1.86,-.25);for(const x of[-.82,.82])bx(.06,.12,2.5,al,x,1.92,-.25);
+  bx(.5,.28,.7,dk,0,2.0,-1.1);bx(.34,.2,.5,al,0,1.98,.75)}
+ else{bx(1.6,.14,.5,dk,0,.6,2.55);bx(.36,.36,.36,al,0,.78,2.55);bx(1.5,.08,.4,orange,0,.48,2.6)}
+ /* crew pod on the back: operators ride inside the car on real rigs; a monitor hood on the roof hints at it */
+ car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(car);ARM.grp=car;
+ const W=new THREE.Group();scene.add(W);ARM.rigW=W;
+ const colH=D.pz<1?Math.max(.2,D.ph-1.9):.25;
+ const col=new THREE.Group();const cg=new THREE.CylinderGeometry(.15,.2,colH,20);cg.translate(0,-colH/2,0);col.add(new THREE.Mesh(cg,dk));
+ const ring=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.06,24),orange);ring.position.y=-colH*.35;col.add(ring);W.add(col);ARM.col=col;
+ const boom=new THREE.Group();W.add(boom);ARM.boom=boom;
+ const fixed=D.Lmax-D.Lmin<.05,oLen=(fixed?D.Lmax:D.Lmin)+1.15,og=new THREE.BoxGeometry(.24,.28,oLen);og.translate(0,0,oLen/2-1.15);
+ boom.add(new THREE.Mesh(og,dk));const st=new THREE.BoxGeometry(.245,.05,oLen*.7);st.translate(0,.06,oLen*.35-1.15+oLen*.15);boom.add(new THREE.Mesh(st,orange));
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.42,24).rotateZ(Math.PI/2),al);boom.add(hub);
+ const cw=new THREE.Mesh(new THREE.BoxGeometry(.46,.42,.5),dk);cw.position.z=-1.3;boom.add(cw);for(const x of[-.24,.24]){const p=new THREE.Mesh(new THREE.BoxGeometry(.03,.3,.4),al);p.position.set(x,0,-1.3);boom.add(p)}
+ const ig=new THREE.BoxGeometry(.17,.2,1);ig.translate(0,0,.5);const inner=new THREE.Mesh(ig,al);inner.visible=!fixed;boom.add(inner);ARM.inner=inner;
+ const tipb=new THREE.Mesh(new THREE.BoxGeometry(.24,.26,.22),dk);boom.add(tipb);ARM.tipb=tipb;
+ const rod=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.3,12),al);W.add(rod);ARM.rod=rod;
+ /* Flight Head: pan ring, yoke, camera with zoom lens. Everything sits behind the lens so the camera never sees its own head */
+ const head=new THREE.Group(),hm=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);head.add(o);return o};
+ hm(new THREE.CylinderGeometry(.15,.15,.08,24),dk,0,.2,.16);
+ for(const x of[-.15,.15])hm(new THREE.BoxGeometry(.035,.26,.12),dk,x,.07,.16);
+ hm(new THREE.BoxGeometry(.15,.16,.27),new THREE.MeshStandardMaterial({color:0x2a2d31,roughness:.5,metalness:.4}),0,0,.2);
+ const lens=new THREE.Mesh(new THREE.CylinderGeometry(.06,.068,.26,20).rotateX(Math.PI/2),rub);lens.position.set(0,0,.09);head.add(lens);
+ hm(new THREE.BoxGeometry(.05,.06,.12),orange,.1,.06,.22);
+ head.traverse(o=>{if(o.isMesh)o.layers.set(1)});W.add(head);ARM.head=head;
+ W.traverse(o=>{if(o.isMesh){o.castShadow=true}});
+}
+function armCarPose(){const a=pathAt(PATH,ARM.s),b=pathAt(PATH,ARM.s+3);let fx=b.x-a.x,fz=b.z-a.z;const l=Math.hypot(fx,fz)||1;fx/=l;fz/=l;const rx=-fz,rz=fx;
+ const sl=Math.atan2(ARM.latV,Math.max(ARM.v,4)),c=Math.cos(sl),s_=Math.sin(sl);
+ ARM.fw.set(fx*c+rx*s_,0,fz*c+rz*s_);ARM.rt.set(-ARM.fw.z,0,ARM.fw.x);
+ const cx=a.x+rx*ARM.lat,cz=a.z+rz*ARM.lat;let cy=a.y+(S.env==='real'?.08:.22);if(Math.abs(ARM.lat)>5.4)cy=Math.max(cy,groundH(cx,cz));ARM.carPos.set(cx,cy,cz)}
+function armPose(dt){
+ armCarPose();const cp=ARM.carPos,fw=ARM.fw,rt=ARM.rt,g=ARM.grp;
+ const yaw=Math.atan2(-fw.x,-fw.z);if(dt>0){ARM.yr=lerp(ARM.yr,wrapA(yaw-ARM.pyaw)/dt,.2)}ARM.pyaw=yaw;ARM.lacc=ARM.v*ARM.yr;
+ g.position.copy(cp);g.lookAt(cp.x+fw.x,cp.y,cp.z+fw.z);
+ if(g.userData.body){const b=g.userData.body;b.rotation.x=lerp(b.rotation.x,clamp(ARM.am*.006,-.05,.05),.15);b.rotation.z=lerp(b.rotation.z,clamp(-ARM.lacc*.006,-.05,.05),.15);if(g.userData.tl)g.userData.tl.emissiveIntensity=ARM.am<-1?5:1.2}
+ g.userData.wheels&&g.userData.wheels.forEach(w=>w.rotation.x+=ARM.v*dt/.43);
+ armTipFrom(cp.x,cp.y,cp.z,fw.x,fw.z,ARM.sw,ARM.bo,ARM.L,ARM.tip);ARM.tip.y+=.3;
+ ARM.pivot.set(cp.x+fw.x*D.pz,cp.y+D.ph,cp.z+fw.z*D.pz);
+ /* boom whip: the gyro arm soaks up most of it, but braking, cornering and bumps still move the tip a few centimetres */
+ if(dt>0){const k=Math.pow(2*Math.PI*1.6,2),cc=2*.3*Math.sqrt(k),fl=(ARM.L/6.2)*.5,bump=(vn(ARM.s*1.7,4)-.5)*Math.min(ARM.v,40)*.35;
+  const ax=-(fw.x*ARM.am+rt.x*ARM.lacc)*fl,az=-(fw.z*ARM.am+rt.z*ARM.lacc)*fl,ay=bump*fl;
+  ARM.ev.x+=(ax-k*ARM.e.x-cc*ARM.ev.x)*dt;ARM.ev.y+=(ay-k*ARM.e.y-cc*ARM.ev.y)*dt;ARM.ev.z+=(az-k*ARM.e.z-cc*ARM.ev.z)*dt;
+  ARM.e.addScaledVector(ARM.ev,dt);if(ARM.e.length()>.3)ARM.e.setLength(.3)}
+ ARM.ppos.copy(P.pos);P.pos.copy(ARM.tip).add(ARM.e);P.pos.y-=.3;
+ if(dt>0)P.vel.subVectors(P.pos,ARM.ppos).divideScalar(dt);
+ P.yaw=yaw;fwd.set(-Math.sin(yaw),0,-Math.cos(yaw));rgt.set(Math.cos(yaw),0,-Math.sin(yaw));P.alt=P.pos.y-floorAt(P.pos.x,P.pos.z);
+ /* meshes */
+ const hx=fw.x*Math.cos(ARM.sw)+rt.x*Math.sin(ARM.sw),hz=fw.z*Math.cos(ARM.sw)+rt.z*Math.sin(ARM.sw);
+ ARM.col.position.copy(ARM.pivot);ARM.col.rotation.set(0,Math.atan2(hx,hz),0);
+ ARM.boom.position.copy(ARM.pivot);ARM.boom.lookAt(ARM.tip.x+ARM.e.x,ARM.tip.y+ARM.e.y,ARM.tip.z+ARM.e.z);
+ const Lf=D.Lmax-D.Lmin<.05;if(!Lf){const st=D.Lmin*.55;ARM.inner.position.z=st;ARM.inner.scale.z=Math.max(.05,ARM.L-st)}ARM.tipb.position.z=ARM.L;
+ ARM.rod.position.set(ARM.tip.x+ARM.e.x,ARM.tip.y+ARM.e.y-.12,ARM.tip.z+ARM.e.z);
+ ARM.head.position.copy(P.pos);ARM.head.rotation.set(G.tilt,G.yaw,0,'YXZ')}
+
+function armToOne(){const L=VEH[0],o=armShot(0),ss=L?L.s:RUNP.sA;let s=ss+o.ds;if(PATH.closed===false)s=clamp(s,4,PATH.len-10);
+ ARM.s=s;ARM.v=0;ARM.am=0;ARM.lat=o.lane;ARM.latV=0;ARM.L=o.L;ARM.bo=o.bo;ARM.swV=ARM.boV=ARM.LV=0;ARM.e.set(0,0,0);ARM.ev.set(0,0,0);
+ armCarPose();ARM.sw=o.aim&&L?armAim(L.g.position.x,L.g.position.z,ARM.carPos.x,ARM.carPos.z,ARM.fw.x,ARM.fw.z):o.sw;
+ if(MIS.on&&S.armOp==='human'){ARM.sw=D.swLim?0:Math.PI;ARM.bo=clamp(5*D2R,D.bo[0]*D2R,D.bo[1]*D2R);ARM.L=D.Lmin}/* stowed: the trainee builds the shot */
+ ARM.pyaw=Math.atan2(-ARM.fw.x,-ARM.fw.z);ARM.yr=0}
+function armReset(){if(!ARM.fw||!PATH)return;const L=VEH[0];if(L&&S.runs){L.rs='hold';L.s=RUNP.sA;L.v=0}updateVehicles(0);
+ armToOne();P.crash=0;P.flying=P.armed=true;P.auto=null;P.bat=1;P.vel.set(0,0,0);ARM.cruise=false;armPose(0);
+ const bx=subj.p.x-P.pos.x,bz=subj.p.z-P.pos.z,bh=Math.hypot(bx,bz);G.panW=G.yaw=Math.atan2(-bx,-bz);G.tilt=G.tiltT=clamp(Math.atan2(subj.p.y-.4-P.pos.y,bh),-1.4,.6);G.panRel=0;
+ ai.t=0;ai.wait=0;armPose(0);if(typeof RUN!=='undefined')goRun('idle')}
+function armCrash(why){P.crash=2.6;toast(why);say('AD','Cut! '+why+'.');if(rec)stopRec('Aborted: '+why.toLowerCase());if(MIS.on)misFail(why)}
+
+function armStep(dt,I){
+ if(P.crash){P.crash-=dt;ARM.am=-9;ARM.v=Math.sign(ARM.v)*Math.max(0,Math.abs(ARM.v)-9*dt);ARM.s+=ARM.v*dt;armPose(dt);alertMsg='CRASH · resetting';if(P.crash<=0)armReset();updateVehicles(dt);return}
+ const L=VEH[0];ARM.gap=L?ARM.s-L.s:0;
+ /* driver */
+ let gas=I.gas||0;const lane=I.lane||0;
+ if(ARM.cruise){if(Math.abs(gas)>.5){ARM.cruise=false;toast('Cruise off')}else{const tv=(L?L.v:0)+clamp((ARM.cg-ARM.gap)*.45,-5,5);gas=clamp((tv-ARM.v)*.5,-1,1)}}
+ const v0=ARM.v,drag=Math.abs(ARM.v)>.05?Math.sign(ARM.v)*(.3+.00045*ARM.v*ARM.v):0;
+ let acc_;if(ARM.v>.2||(ARM.v>=-.2&&gas>=0))acc_=gas>=0?gas*D.acc:gas*9.5;else acc_=gas<=0?gas*2.5:gas*9.5;
+ ARM.v=clamp(ARM.v+(acc_-drag)*dt,-4,D.vtop);if(Math.abs(ARM.v)<.03&&Math.abs(gas)<.05)ARM.v=0;ARM.am=lerp(ARM.am,(ARM.v-v0)/dt,.3);
+ if(L){ARM.la=lerp(ARM.la||0,(L.v-(ARM.lv??L.v))/dt,.25);ARM.lv=L.v}
+ const lvm=Math.min(3.2,.18*Math.abs(ARM.v));ARM.latV+=clamp(lane*lvm-ARM.latV,-4*dt,4*dt);if(Math.abs(ARM.v)<.5)ARM.latV=0;ARM.lat+=ARM.latV*dt;
+ if(Math.abs(ARM.lat)>6.4){ARM.lat=Math.sign(ARM.lat)*6.4;ARM.latV=0}
+ ARM.s+=ARM.v*dt;if(PATH.closed===false&&ARM.s>PATH.len-8){ARM.s=PATH.len-8;ARM.v=0}
+ /* arm servos: rate control with acceleration limits, like the real joysticks */
+ const srv=(k,cmd,max,acc)=>{ARM[k]+=clamp(cmd*max-ARM[k],-acc*dt,acc*dt);return ARM[k]};
+ const swR=D.swR*D2R,boR=D.boR*D2R;
+ ARM.sw+=srv('swV',I.swing||0,swR,swR*1.6)*dt;if(D.swLim){const m=D.swLim*D2R;if(Math.abs(ARM.sw)>m){ARM.sw=Math.sign(ARM.sw)*m;ARM.swV=0}}else ARM.sw=wrapA(ARM.sw);
+ ARM.bo+=srv('boV',I.boom||0,boR,boR*1.8)*dt;{const a=D.bo[0]*D2R,b=D.bo[1]*D2R;if(ARM.bo<a||ARM.bo>b){ARM.bo=clamp(ARM.bo,a,b);ARM.boV=0}}
+ ARM.L+=srv('LV',I.tele||0,D.teR,D.teR*1.6)*dt;if(ARM.L<D.Lmin||ARM.L>D.Lmax){ARM.L=clamp(ARM.L,D.Lmin,D.Lmax);ARM.LV=0}
+ armPose(dt);
+ /* grip, road and collisions */
+ const vl=pathAt(PATH,ARM.s+ARM.v*.3).vl*1.165;ARM.grip=ARM.v/Math.max(vl,1);
+ if(ARM.grip>1.1&&ARM.v>8){armCrash('Lost grip in the corner');return}
+ if(ARM.grip>.92&&ARM.v>8)alertMsg='TYRES AT THE LIMIT';
+ if(Math.abs(ARM.lat)>6.2&&ARM.v>8){armCrash('Camera car ran off the road');return}
+ if(Math.abs(ARM.lat)>5.2&&!alertMsg)alertMsg='ON THE SHOULDER';
+ const lh=P.pos.y-floorAt(P.pos.x,P.pos.z);if(lh<.08){armCrash('Head hit the road');return}
+ for(const v of VEH){const d=v.g.position,h=tmpV.set(0,0,1).applyQuaternion(v.g.quaternion).setY(0).normalize(),rx=-h.z,rz=h.x,len=v.kind==='suv'?4.8:4.5;
+  const ex=P.pos.x-d.x,ez=P.pos.z-d.z,al=ex*h.x+ez*h.z,la=ex*rx+ez*rz,hy=P.pos.y-d.y;
+  if(Math.abs(al)<len/2+.15&&Math.abs(la)<1.05&&hy<1.45){armCrash(v===VEH[0]?'Head hit the hero car':'Head hit a vehicle');return}
+  if(!alertMsg&&Math.abs(al)<len/2+.9&&Math.abs(la)<1.7&&hy<2)alertMsg='HEAD CLOSE TO THE CAR';
+  const cx=ARM.carPos.x-d.x,cz=ARM.carPos.z-d.z,ca=cx*h.x+cz*h.z,cl=cx*rx+cz*rz;
+  if(Math.abs(ca)<4.5&&Math.abs(cl)<1.95){armCrash(v===VEH[0]?'Camera car hit the hero car':'Camera car hit a vehicle');return}}
+ {const ex=P.pos.x-ARM.carPos.x,ez=P.pos.z-ARM.carPos.z,al=ex*ARM.fw.x+ez*ARM.fw.z,la=ex*ARM.rt.x+ez*ARM.rt.z;
+  if(Math.abs(al)<2.45&&Math.abs(la)<1.02&&P.pos.y-ARM.carPos.y<1.82){armCrash('Head hit the camera car');return}}
+ for(const b of BOXES){if(P.pos.x>b[0]&&P.pos.x<b[1]&&P.pos.z>b[2]&&P.pos.z<b[3]&&P.pos.y<b[4]){armCrash('Arm hit a building');return}
+  if(ARM.carPos.x>b[0]&&ARM.carPos.x<b[1]&&ARM.carPos.z>b[2]&&ARM.carPos.z<b[3]){armCrash('Camera car hit a building');return}}
+ if(!alertMsg&&lh<.4)alertMsg='LOW HEAD · '+Math.round(lh*100)+' cm';
+ /* camera car in its own shot: a classic arm mistake */
+ ARM.inCar=0;if(camOp){pv.copy(ARM.carPos).y+=1;const d=pv.distanceTo(camOp.position);if(d<16){syncSCam();pv.project(sCam);if(pv.z<1&&Math.abs(pv.x)<.95&&Math.abs(pv.y)<.95){ARM.inCar=1;if(!alertMsg)alertMsg='CAMERA CAR IN SHOT'}}}
+ /* Flight Head: gyro-stabilised, pan held in world space */
+ const gs=[22,45,90][G.spd]*D2R;
+ if(aiCamOn())aiCamera(dt);
+ else{G.tiltT=clamp(G.tiltT+(I.tilt||0)*gs*dt,D.gt[0]*D2R,D.gt[1]*D2R);G.panW+=-(I.pan||0)*gs*dt;G.f=clamp(G.f*Math.exp((I.zoom||0)*dt*.7),D.lens[0],D.lens[1])}
+ const kk=1-Math.exp(-dt/[.06,.15,.35][S.gsm]);G.tilt=lerp(G.tilt,G.tiltT,kk);G.yaw+=wrapA(G.panW-G.yaw)*kk;
+ expErr=sceneEV-camEV(S.iso,S.iris,S.nd);
+ if(rec){recT+=dt;scoreFrame(dt);if(ARM.inCar)sc.carIn=(sc.carIn||0)+dt;sc.pt=(sc.pt||0)+dt;if(sc.pt>=.1){sc.pt=0;const ta=S.runs&&RUN.actAt!=null?clock-RUN.actAt:recT,r2=v=>Math.round(v*100)/100;sc.path.push([r2(ta),r2(P.pos.x),r2(P.pos.y),r2(P.pos.z),r2(P.yaw),r2(G.yaw),r2(G.tilt),r2(G.f)])}}
+ updateVehicles(dt);
+ if(MIS.on)misUpdate(dt);
+}
+
+/* ---- AI crew: a working camera-car driver and arm technician ---- */
+function aiDriver(dt,I){
+ if(P.crash)return;const L=VEH[0],t=armT(),act=S.runs?(RUN.st==='action'||RUN.st==='tail'):true,o=armShot(t);
+ const ss=L?L.s:ARM.s,sv=L?L.v:0,e=ss+o.ds-ARM.s,dsd=(armShot(t+.5).ds-o.ds)/.5*(act?1:0);
+ let vd=sv+dsd+clamp(e*(act?.75:.6),act?-9:-3,9);vd=act?Math.max(0,vd):clamp(vd,-3,9);
+ const ahead=Math.min(pathAt(PATH,ARM.s+Math.max(6,ARM.v*1.6)).vl,pathAt(PATH,ARM.s+ARM.v*.5).vl)*1.08;vd=Math.min(vd,ahead,D.vtop);
+ if(!act&&Math.abs(e)<.35&&sv<.3)vd=0;
+ /* never close on the hero car from behind in the same lane */
+ if(L&&Math.abs(ARM.lat-1.8)<2.3&&e<0&&ss-ARM.s<9&&ss-ARM.s>0)vd=Math.min(vd,sv-1);
+ const need=(vd-ARM.v)*1.6+(act&&L&&L.rs==='go'?(ARM.la||0):0);
+ I.gas=clamp(ARM.v>.2?(need>0?need/D.acc:need/9.5):ARM.v<-.2?(need>0?need/9.5:need/2.5):(need>0?need/D.acc:need/2.5),-1,1);
+ const lvm=Math.max(.6,Math.min(3.2,.18*ARM.v));I.lane=clamp(((o.lane-ARM.lat)*1.1-ARM.latV*.5)/lvm,-1,1)}
+function aiArm(dt,I){
+ if(P.crash)return;const t=armT(),o=armShot(t),L=VEH[0];let sw=o.sw;
+ if(o.aim&&L)sw=armAim(L.g.position.x,L.g.position.z,ARM.carPos.x,ARM.carPos.z,ARM.fw.x,ARM.fw.z);
+ const es=D.swLim?sw-ARM.sw:wrapA(sw-ARM.sw),swR=D.swR*D2R,boR=D.boR*D2R;
+ /* a real arm tech keeps the head off the road and above the roof: raise first, then swing or retract */
+ const over=(s_,b_,l_)=>{const h=Math.cos(b_)*l_,al=D.pz+Math.cos(s_)*h,la=Math.sin(s_)*h;return Math.abs(al)<2.9&&Math.abs(la)<1.35},
+  boFor=(lens,l_)=>Math.asin(clamp((lens+.3-D.ph)/Math.max(l_,.1),-1,1));
+ let boT=Math.max(o.bo,boFor(.35,ARM.L));const roof=boFor(2.1,ARM.L);
+ const nextSw=ARM.sw+clamp(es,-.35,.35),passOver=over(ARM.sw,ARM.bo,ARM.L)||over(nextSw,ARM.bo,ARM.L)||over(ARM.sw,ARM.bo,Math.max(D.Lmin,Math.min(ARM.L,o.L)));
+ if(passOver&&D.pz<1)boT=Math.max(boT,Math.min(D.bo[1]*D2R,roof));
+ const low=passOver&&D.pz<1&&ARM.bo<roof-.03;
+ I.boom=clamp((boT-ARM.bo)*2.2/boR,-1,1);I.swing=low?0:clamp(es*2.2/swR,-1,1);
+ const lensAt=(b_,l_)=>D.ph+Math.sin(b_)*l_-.3;let te=(o.L-ARM.L)*1.6/D.teR;if(te>0&&lensAt(ARM.bo,ARM.L+.3)<.35)te=0;if(te<0&&low)te=0;I.tele=clamp(te,-1,1)}
+function armFirstDist(){const L=VEH[0],o=armShot(0),ss=L?L.s:RUNP.sA;return Math.abs(ss+o.ds-ARM.s)+Math.abs(o.lane-ARM.lat)+Math.abs(o.L-ARM.L)+Math.abs(o.bo-ARM.bo)*3+(o.aim?0:Math.abs(wrapA(o.sw-ARM.sw))*3)}
+
+function armCams(){
+ const v=Math.min(ARM.v,45),j=.00006*v*(S.gsm===0?1.5:1)+.0003*ARM.e.length();
+ camOp.position.copy(P.pos);camOp.rotation.set(G.tilt+(Math.random()-.5)*j,G.yaw+(Math.random()-.5)*j,0,'YXZ');
+ const cp=ARM.carPos,fw=ARM.fw,rt=ARM.rt;
+ camFPV.position.set(cp.x-rt.x*.38+fw.x*.15,cp.y+1.36,cp.z-rt.z*.38+fw.z*.15);camFPV.rotation.set(-.05,P.yaw,0,'YXZ');
+ const want=tmpV.set(cp.x-fw.x*8-rt.x*4.2,cp.y+3.6,cp.z-fw.z*8-rt.z*4.2);if(camChase.position.distanceTo(want)>25)camChase.position.copy(want);else camChase.position.lerp(want,.22);
+ const cg=floorAt(camChase.position.x,camChase.position.z)+1;if(camChase.position.y<cg)camChase.position.y=cg;
+ camChase.lookAt(lerp(cp.x,P.pos.x,.45),cp.y+1.6,lerp(cp.z,P.pos.z,.45));
+ const sc_=VEH[0]?tmpV.copy(cp).lerp(VEH[0].g.position,.5):tmpV.copy(cp);sun.target.position.copy(sc_);sun.position.copy(sc_).addScaledVector(skyMat.uniforms.sd.value,420)}
+
+function armPlanLines(L,W,maxV,hits,dur,rl,f){const kmh=x=>Math.round(x*3.6),o=armShot(0),lh=D.ph+Math.sin(o.bo)*o.L-.3;
+ W(0,`Run ${Math.round(rl)} m · about ${Math.round(dur)} s of action · camera car needs up to ${kmh(maxV)} km/h`);
+ if(maxV>D.vtop*.95)W(1,`Faster than the ${D.car} can run (${kmh(D.vtop)} km/h). Slow the hero car.`);
+ W(0,`${D.name}: ${o.L.toFixed(1)} m out at ${Math.round(o.bo/D2R)}°, lens about ${lh.toFixed(1)} m above the road`);
+ if(SHOTS[S.shot].id==='top'&&lh<3)W(1,`The ${D.name} cannot get high enough for an overhead (lens tops out near ${lh.toFixed(1)} m). Use the U-Crane.`);
+ if(lh<.55)W(1,'Lens under 55 cm: the driver has to hold the lane exactly; any drift puts the head on the road.');
+ if(o.lane>0&&o.ds<0)W(0,'Camera car behind in the hero lane: keep at least a car length of gap.');
+ if(SHOTS[S.shot].id==='swing')W(0,'Overtake: the hero car passes on the right while the arm swings from the front to the back.');
+ if(hits)W(1,'The head passes close to structures on this run: watch the arm on the building side.');
+ W(0,`Lens: Angénieux ${Math.round(f)} mm frames the car on this set-up`)}
+
+/* ================= TRAINING MISSIONS (game mode) ================= */
+const MIS={on:false,i:0,t:0,good:0,tot:0,inF:0,fr:0,jerk:0,carIn:0,fails:'',stage:0,hold:0,ghost:null,notes:[],done:false,lw:0,lt:0,lwv:0,ltv:0};
+const MISSIONS=[
+ {id:'drive',name:'1 · Driving: hold the lead',seats:{pilot:'human',armOp:'ai',camera:'ai'},shot:'lead',speed:70,env:'desert',
+  brief:'You are the camera-car driver. The hero car runs at 70 km/h. Keep the camera car 6 to 12 m ahead of it in the left lane while the AI crew shoots. Ease off early: the hero car brakes for corners.',
+  keys:'W / S gas and brake · A / D change lane · F cruise (holds the gap) · phone: pilot seat'},
+ {id:'marks',name:'2 · Arm basics: hit the marks',seats:{pilot:'ai',armOp:'human',camera:'ai'},shot:'lead',park:true,env:'desert',
+  brief:'Parked rig, hero car on its mark. Move the arm so the lens lands inside each orange marker and hold it there for one second. Five marks, as fast as you can, without touching the car or the road. Tip: raise the boom before you swing or retract over the camera car\'s roof.',
+  keys:'← → swing · ↑ ↓ boom up and down · Z / X telescope in and out · phone: camera seat, left stick'},
+ {id:'head',name:'3 · Flight Head on the move',seats:{pilot:'ai',armOp:'ai',camera:'op'},shot:'side',speed:70,env:'desert',
+  brief:'AI driver and arm technician run a side-tracking shot at 70 km/h. You operate the Flight Head: keep the car framed with lead room and move smoothly.',
+  keys:'J / L pan · I / K tilt · U / O zoom · phone: camera seat, right stick'},
+ {id:'wheel',name:'4 · Low wheel shot',seats:{pilot:'ai',armOp:'human',camera:'ai'},shot:'wheel',speed:50,env:'desert',
+  brief:'Bring the lens down under 80 cm beside the front wheel and hold it there at 50 km/h. Get 15 seconds of usable low shot without putting the head on the road or into the car.',
+  keys:'↑ ↓ boom · ← → swing · Z / X telescope'},
+ {id:'swing',name:'5 · Swing-around overtake',seats:{pilot:'ai',armOp:'human',camera:'op'},shot:'swing',speed:80,env:'desert',
+  brief:'The hero car overtakes on the right. Swing the arm from the front to the back as it passes and keep it framed the whole way. Keep the camera car out of your own shot.',
+  keys:'← → swing · J / L pan · I / K tilt · U / O zoom'},
+ {id:'full',name:'6 · Full rig run',seats:{pilot:'human',armOp:'human',camera:'ai'},shot:'rise',speed:60,env:'desert',
+  brief:'You drive and run the arm, the AI operates the head. Hold 7 to 13 m ahead of the hero car and crane up from low to high as it comes at you. Two phones make this easier: driver seat and camera seat.',
+  keys:'W S A D drive · arrows and Z / X arm · F cruise'}];
+let MBEST={};try{MBEST=JSON.parse(ls.get('dsim-mis')||'{}')||{}}catch(e){MBEST={}}
+const MARKS=[{sw:150,bo:-6,L:4.8},{sw:95,bo:-28,L:2.6},{sw:0,bo:8,L:6},{sw:-120,bo:30,L:5},{sw:180,bo:-14,L:3.4}];
+function renderTrain(){const el=$('trList');if(!el)return;
+ el.innerHTML=MISSIONS.map((m,i)=>{const b=MBEST[m.id];return`<div class="tcard"><div><b>${esc(m.name)}</b><p>${esc(m.brief)}</p><small>${esc(m.keys)}</small></div><div class="tside"><span class="stars">${[1,2,3].map(k=>`<i class="${b&&b.st>=k?'on':''}">★</i>`).join('')}</span>${b?`<small>Best ${b.sc}</small>`:''}<button class="primary" data-mi="${i}">${b?'Play again':'Start'}</button></div></div>`}).join('');
+ el.querySelectorAll('[data-mi]').forEach(b=>b.onclick=()=>startMission(+b.dataset.mi))}
+const toggleTrain=o=>{const e=$('train');e.hidden=!(o??e.hidden);if(!e.hidden)renderTrain()};
+function startMission(i){const m=MISSIONS[i];if(!m)return;toggleTrain(false);$('misRes').hidden=true;toggleSetup(false);
+ const envCh=S.env!==m.env;S.plat='arm';S.env=m.env;S.subj='sports';if(m.speed)S.speed=m.speed;S.runs=true;S.rl=Math.max(S.rl,700);S.pilot=m.seats.pilot;S.armOp=m.seats.armOp;S.camera=m.seats.camera;S.time=S.time==='night'?'golden':S.time;
+ setPlatform(false);S.shot=Math.max(0,SHOTS.findIndex(x=>x.id===m.shot));shotDefaults();
+ Object.assign(MIS,{on:true,i,t:0,good:0,tot:0,inF:0,fr:0,jerk:0,carIn:0,fails:'',stage:0,hold:0,notes:[],done:false,park:!!m.park,lw:G.yaw,lt:G.tilt,lwv:0,ltv:0,low:0,lane:0,ahead:0,behind:0});
+ save();if(envCh)rebuild();else{planCheck();armReset()}autoExpose(false);
+ if(m.park){if(!MIS.ghost){MIS.ghost=new THREE.Mesh(new THREE.SphereGeometry(.32,24,16),new THREE.MeshBasicMaterial({color:0xff7a3d,transparent:true,opacity:.55,depthWrite:false}));const r=new THREE.Mesh(new THREE.TorusGeometry(.5,.03,8,40),new THREE.MeshBasicMaterial({color:0xffd54d}));MIS.ghost.add(r);MIS.ghost.userData.ring=r;scene.add(MIS.ghost)}MIS.ghost.visible=true}
+ else if(MIS.ghost)MIS.ghost.visible=false;
+ $('misHud').hidden=false;$('misName').textContent=m.name;say('AD',m.brief);toast(m.keys);renderSetup()}
+function misQuit(){MIS.on=false;$('misHud').hidden=true;if(MIS.ghost)MIS.ghost.visible=false}
+function misFail(why){if(!MIS.on||MIS.done)return;MIS.notes.push(why);misFinish(true)}
+function syncSCam(){sCam.position.copy(camOp.position);sCam.quaternion.copy(camOp.quaternion);sCam.fov=vfov();sCam.aspect=16/9;sCam.updateProjectionMatrix();sCam.updateMatrixWorld()}
+function subjFrame(){syncSCam();
+ pv.copy(subj.p);const d=pv.distanceTo(sCam.position);pv.project(sCam);return pv.z<1&&Math.abs(pv.x)<.92&&Math.abs(pv.y)<.92&&d<120}
+function misUpdate(dt){const m=MISSIONS[MIS.i];if(!m||MIS.done)return;const L=VEH[0];let obj='',prog=0;
+ const act=RUN.st==='action'&&L&&L.rs==='go';
+ if(m.park){MIS.t+=dt;const k=MARKS[MIS.stage],sw=clamp(k.sw*D2R,D.swLim?-D.swLim*D2R:-9,D.swLim?D.swLim*D2R:9),bo=clamp(k.bo*D2R,D.bo[0]*D2R,D.bo[1]*D2R),Lm=clamp(k.L,D.Lmin,D.Lmax);
+  armTipFrom(ARM.carPos.x,ARM.carPos.y,ARM.carPos.z,ARM.fw.x,ARM.fw.z,sw,bo,Lm,tmpV);MIS.ghost.position.copy(tmpV);MIS.ghost.userData.ring.lookAt(camChase.position);
+  const d=tmpV.distanceTo(P.pos);if(d<.4){MIS.hold+=dt;MIS.ghost.material.color.set(0x7dff9a)}else{MIS.hold=Math.max(0,MIS.hold-dt*2);MIS.ghost.material.color.set(0xff7a3d)}
+  obj=`Mark ${MIS.stage+1} of ${MARKS.length} · ${d<.4?'hold it…':d.toFixed(1)+' m away'} · ${MIS.t.toFixed(0)} s`;prog=(MIS.stage+Math.min(MIS.hold,1))/MARKS.length;
+  if(MIS.hold>=1){MIS.stage++;MIS.hold=0;say('AD',MIS.stage<MARKS.length?`Good. Mark ${MIS.stage+1}.`:'All marks. Nicely done.');if(MIS.stage>=MARKS.length){misFinish();return}}}
+ else{
+  if(act){MIS.t+=dt;MIS.tot+=dt;const inF=subjFrame();if(inF)MIS.inF+=dt;if(ARM.inCar)MIS.carIn+=dt;
+   const wv=wrapA(G.yaw-MIS.lw)/dt,tv=(G.tilt-MIS.lt)/dt,j=Math.hypot(wv-MIS.lwv,tv-MIS.ltv)/dt;MIS.jerk+=dt*Math.min(j/6,1);MIS.lw=G.yaw;MIS.lt=G.tilt;MIS.lwv=wv;MIS.ltv=tv;
+   if(m.id==='drive'||m.id==='full'){const lo=m.id==='drive'?6:7,hi=m.id==='drive'?12:13,okLane=Math.abs(ARM.lat+1.8)<1;const ok=ARM.gap>=lo&&ARM.gap<=hi&&okLane;if(ok)MIS.good+=dt;else if(ARM.gap<lo)MIS.behind+=dt;else if(ARM.gap>hi)MIS.ahead+=dt;if(!okLane)MIS.lane+=dt;
+    obj=`Gap ${ARM.gap>=0?'+':''}${ARM.gap.toFixed(1)} m (want ${lo}–${hi}) · ${okLane?'left lane':'get back in the left lane'}`+(m.id==='full'?` · arm ${Math.round(ARM.bo/D2R)}°`:'')}
+   else if(m.id==='wheel'){const lh=P.pos.y-floorAt(P.pos.x,P.pos.z),ok=lh<.8&&inF&&P.pos.distanceTo(subj.p)<6;if(ok)MIS.good+=dt;if(lh>=.8)MIS.low+=dt;obj=`Lens ${Math.round(lh*100)} cm (want under 80) · ${MIS.good.toFixed(1)} of 15 s`;prog=Math.min(1,MIS.good/15)}
+   else{obj=`In frame ${Math.round(100*MIS.inF/Math.max(MIS.tot,.01))}% · smooth ${Math.round(100*(1-MIS.jerk/Math.max(MIS.tot,.01)))}%`+(ARM.inCar?' · CAMERA CAR IN SHOT':'')}
+   if(m.id!=='wheel')prog=Math.min(1,MIS.t/Math.max(PLAN.dur||30,10))}
+  else obj=RUN.st==='position'||RUN.st==='idle'?(S.pilot==='human'?'Drive to first position (F on the map), then press Space':'Crew getting to first position…'):RUN.st==='standby'||RUN.st==='roll'||RUN.st==='speed'?'Stand by…':'';
+  if((RUN.st==='tail'||RUN.st==='reset')&&MIS.tot>3){misFinish();return}}
+ $('misObj').textContent=obj;$('misBar').style.width=Math.round(prog*100)+'%'}
+function misFinish(failed){if(MIS.done)return;MIS.done=true;const m=MISSIONS[MIS.i],T=Math.max(MIS.tot,.01),N=MIS.notes;let sc_=0;
+ if(!failed){
+  if(m.id==='drive'){sc_=100*MIS.good/T;if(MIS.behind/T>.15)N.push(`Dropped behind the window ${Math.round(100*MIS.behind/T)}% of the run: get on the gas as the hero car exits corners.`);if(MIS.ahead/T>.15)N.push(`Too far ahead ${Math.round(100*MIS.ahead/T)}% of the run: lift earlier, the hero car brakes for bends.`);if(MIS.lane/T>.1)N.push('Wandered out of the left lane: the arm geometry only works from the right lane position.')}
+  else if(m.id==='marks'){sc_=clamp(100-(MIS.t-20)*1.6,30,100);N.push(`All five marks in ${MIS.t.toFixed(0)} s.`);if(MIS.t>45)N.push('Move two axes at once: swing and boom together, then trim with the telescope.')}
+  else if(m.id==='head'||m.id==='swing'){const inF=MIS.inF/T,sm=1-MIS.jerk/T;sc_=100*(.65*inF+.35*clamp(sm,0,1))-Math.min(25,MIS.carIn*4);if(inF<.9)N.push(`Car out of frame ${Math.round((1-inF)*100)}% of the time.`);if(sm<.75)N.push('Bumpy operating: start and stop each move gently, the head is gyro-stabilised so small inputs are enough.');if(MIS.carIn>.5)N.push(`The camera car was in shot for ${MIS.carIn.toFixed(1)} s: swing the arm wider or pan away from it.`)}
+  else if(m.id==='wheel'){sc_=100*Math.min(1,MIS.good/15);if(MIS.good<15)N.push(`Got ${MIS.good.toFixed(1)} s of usable low shot out of 15.`);if(MIS.low/T>.4)N.push('Most of the run was above 80 cm: boom down further and shorten the telescope so the head clears the car.')}
+  else if(m.id==='full'){const inF=MIS.inF/T;sc_=100*(.55*MIS.good/T+.45*inF);if(MIS.good/T<.7)N.push('Gap drifted out of the 7–13 m window: try cruise (F) once you are in position, then work the arm.')}}
+ sc_=Math.round(clamp(sc_,0,100));const st=failed?0:sc_>=90?3:sc_>=75?2:sc_>=50?1:0;
+ const b=MBEST[m.id];if(!failed&&(!b||sc_>b.sc||st>b.st)){MBEST[m.id]={sc:Math.max(sc_,b?b.sc:0),st:Math.max(st,b?b.st:0)};ls.set('dsim-mis',JSON.stringify(MBEST))}
+ $('mrTitle').textContent=failed?'Mission failed':st?['','Passed','Good work','Outstanding'][st]:'Not quite';$('mrStars').innerHTML=[1,2,3].map(k=>`<i class="${st>=k?'on':''}">★</i>`).join('');
+ $('mrScore').textContent=failed?m.name:`${m.name} · score ${sc_}`;$('mrNotes').innerHTML=(N.length?N:['Clean run.']).map(n=>`<li>${esc(n)}</li>`).join('');
+ $('mrNext').hidden=MIS.i>=MISSIONS.length-1;$('misRes').hidden=false;$('misHud').hidden=true;if(MIS.ghost)MIS.ghost.visible=false;MIS.on=false}
+
 /* ---- flight physics ---- */
 let alertMsg='';
 function step(dt,I){
@@ -1457,6 +1827,7 @@ function step(dt,I){
  const gust=S.wind*(.75+.3*Math.sin(clock*.5)+.3*vn(clock*.35,7));
  Wv.set(Math.cos(wind.dir)*gust+vn(clock*.9,3)*S.wind*.18,0,Math.sin(wind.dir)*gust+vn(clock*.9,11)*S.wind*.18);wind.g=Wv.length();
  P.wEst.lerp(Wv,1-Math.exp(-dt/1.6));
+ if(isArm()){armStep(dt,I);return}
  if(P.crash){P.crash-=dt;P.vel.y-=G0*dt;P.pos.addScaledVector(P.vel,dt);const gh=floorAt(P.pos.x,P.pos.z);if(P.pos.y<gh+.2){P.pos.y=gh+.2;P.vel.multiplyScalar(.3)}alertMsg='CRASH · resetting';if(P.crash<=0)resetDrone();updateVehicles(dt);return}
  fwd.set(-Math.sin(P.yaw),0,-Math.cos(P.yaw));rgt.set(Math.cos(P.yaw),0,-Math.sin(P.yaw));
  const gh=floorAt(P.pos.x,P.pos.z),agl=P.pos.y-gh;
@@ -1534,6 +1905,7 @@ function frameRect(){const W=innerWidth,H=innerHeight;let w=W,h=W*9/16;if(h>H){h
  if(S.frame==='239')h=w/2.39;else if(S.frame==='916')w=h*9/16;return{x:(W-w)/2,y:(H-h)/2,w,h,h169:Math.min(H,W*9/16)}}
 const vfov=()=>2*Math.atan(D.sw*9/16/(2*G.f))/D2R;
 function placeCams(){
+ if(isArm()){armCams();return}
  const s=D.size;
  if(D.fpv){camOp.position.copy(P.pos).addScaledVector(fwd,.32*s).y+=.12*s;camOp.rotation.set(G.tilt+P.pa,P.yaw,P.ra,'YXZ')}
  else{camOp.position.copy(P.pos).addScaledVector(fwd,.3*s).y-=.22*s;const j=wind.g*.00035*(1.2-D.ws*.2)*(S.gsm===0?1.6:1);camOp.rotation.set(G.tilt+(Math.random()-.5)*j,G.yaw+(Math.random()-.5)*j,0,'YXZ')}
@@ -1564,33 +1936,38 @@ function render(t){
  const pw=Math.round(Math.min(W*.27,420)),ph=Math.round(pw*9/16),px=W-pw-12,py=H-ph-72;
  renderView(pipC,px,py,pw,ph,pipC===camOp?ph:0);
  const pip=$('pip');pip.style.cssText=`left:${px}px;top:${py}px;width:${pw}px;height:${ph}px`;
- $('pipLbl').textContent=pipC===camOp?'CAMERA':'PILOT FPV';
- $('viewLbl').textContent=['CAMERA','PILOT FPV','CHASE'][view];
+ $('pipLbl').textContent=pipC===camOp?'CAMERA':isArm()?'DRIVER':'PILOT FPV';
+ $('viewLbl').textContent=(isArm()?['CAMERA','DRIVER','RIG']:['CAMERA','PILOT FPV','CHASE'])[view];
  const showF=main===camOp&&S.frame!=='off';const m=(id,l,tp,w,h)=>{const e=$(id);e.hidden=!showF;if(showF)e.style.cssText=`left:${l}px;top:${tp}px;width:${w}px;height:${h}px`};
  m('mT',0,0,W,fr.y);m('mB',0,fr.y+fr.h,W,H-fr.y-fr.h);m('mL',0,fr.y,fr.x,fr.h);m('mR',fr.x+fr.w,fr.y,W-fr.x-fr.w,fr.h);
  const g=$('grid');g.hidden=main!==camOp;g.classList.toggle('nogrid',!S.grid);g.style.cssText=`left:${fr.x}px;top:${fr.y}px;width:${fr.w}px;height:${fr.h}px`;$('cross').hidden=main!==camOp}
 
 /* ---- HUD, map, telemetry ---- */
 const mapC=$('map').getContext('2d');let hudT=0,telT=0,mapT=0;
+function armTel(cell){const lh=P.pos.y-floorAt(P.pos.x,P.pos.z),L=VEH[0],pan=Math.round(wrapA(G.yaw-P.yaw)/D2R),tl=Math.round(G.tilt/D2R);
+ return cell('CAR',(ARM.v*3.6).toFixed(0)+' km/h',ARM.grip>.92)+cell('GAP',(ARM.gap>=0?'+':'')+ARM.gap.toFixed(1)+' m')+cell('LANE',ARM.lat<0?'Left '+(-ARM.lat).toFixed(1):'Right '+ARM.lat.toFixed(1),Math.abs(ARM.lat)>5.2)+
+  cell('ARM',`${Math.round(ARM.sw/D2R)}° · ${Math.round(ARM.bo/D2R)}° · ${ARM.L.toFixed(1)} m`)+cell('LENS',(lh*100).toFixed(0)+' cm',lh<.4)+cell('HEAD',`P ${pan}° T ${tl}°`)+
+  cell('SUBJECT',L?(L.v*3.6).toFixed(0)+' km/h':'–')+cell('CRUISE',ARM.cruise?'on':'off')+cell('CREW',`${S.pilot==='ai'?'AI driver':'Driver'} · ${S.armOp==='ai'?'AI arm':'Arm op'} · ${S.camera==='ai'?'AI head':'Head op'}`)+
+  (S.env==='real'&&REAL.ready?cell('GPS',toLL(P.pos.x,P.pos.z).map(v=>v.toFixed(5)).join(', ')):'')}
 function hud(){
  const hs=Math.hypot(P.vel.x,P.vel.z),d=Math.hypot(P.pos.x-P.home.x,P.pos.z-P.home.z),bat=Math.max(0,P.bat*100);
  $('recDot').classList.toggle('on',rec);$('tc').textContent=tc(recT);
- $('camInfo').textContent=`${D.name} · ${D.cam} · ${D.res}`;
+ $('camInfo').textContent=isArm()?`${D.car} · ${D.name} · ${D.cam}`:`${D.name} · ${D.cam} · ${D.res}`;
  $('lensInfo').innerHTML=`<b>${esc(lensLbl())}</b> · T${IRIS[S.iris]} · ISO ${S.iso} · ${S.nd?'ND '+S.nd:'no ND'} · 1/50`;
  const e=clamp(expErr,-3,3);$('expNeedle').style.left=(50+e/3*50)+'%';$('expTxt').textContent='EXP '+(expErr>0?'+':'')+expErr.toFixed(1);$('exp').classList.toggle('bad',Math.abs(expErr)>1);
  const pan=Math.round(wrapA(G.yaw-P.yaw)/D2R),tl=Math.round(G.tilt/D2R);
  const cell=(k,v,w)=>`<div${w?' class="warn"':''}><span>${k}</span>${v}</div>`;
- $('tel').innerHTML=cell('H',P.alt.toFixed(1)+' m',P.alt>110)+cell('D',d.toFixed(0)+' m')+cell('H.S',(hs*3.6).toFixed(0)+' km/h')+cell('V.S',P.vel.y.toFixed(1)+' m/s')+
+ $('tel').innerHTML=isArm()?armTel(cell):cell('H',P.alt.toFixed(1)+' m',P.alt>110)+cell('D',d.toFixed(0)+' m')+cell('H.S',(hs*3.6).toFixed(0)+' km/h')+cell('V.S',P.vel.y.toFixed(1)+' m/s')+
   cell('MODE',MODES[P.mode].n+(P.auto?' · '+{takeoff:'Take-off',land:'Landing',rth:'RTH'}[P.auto]:'')+(P.flying?'':' · on ground'))+cell('BAT',bat.toFixed(0)+'%',bat<25)+cell('WIND',wind.g.toFixed(1)+' m/s',wind.g>D.vmax*.4)+
   cell('GIMBAL',`P ${pan}° T ${tl}°`)+cell('SUBJECT',VEH[0]?(VEH[0].v*3.6).toFixed(0)+' km/h':'–')+cell('CREW',({human:'Pilot',ai:'AI pilot',replay:'Re-fly'})[S.pilot]+' · '+{op:'Operator',ai:'AI camera',solo:'Pilot cam',replay:'Re-run cam'}[S.camera])+(S.env==='real'&&REAL.ready?cell('GPS',toLL(P.pos.x,P.pos.z).map(v=>v.toFixed(5)).join(', ')+` · ${Math.round(P.pos.y+REAL.h0)} m AMSL`):'');
  $('alert').textContent=alertMsg;
- $('runSt').textContent=statusText()||'SHOT';$('briefTxt').textContent=`${shotName()} · ${SHOTS[S.shot].desc} · ${S.pd} m off, ${S.ph} m up`+(S.runs?` · take ${RUN.take+(['action','tail'].includes(RUN.st)?0:1)}`:'');
+ $('runSt').textContent=statusText()||'SHOT';$('briefTxt').textContent=isArm()?`${shotName()} · ${SHOTS[S.shot].desc}`:`${shotName()} · ${SHOTS[S.shot].desc} · ${S.pd} m off, ${S.ph} m up`+(S.runs?` · take ${RUN.take+(['action','tail'].includes(RUN.st)?0:1)}`:'');
  const now=performance.now(),on=r=>phone[r]&&now-phone[r].at<2000;
- for(const[a,b,r,isAI]of[['cP','sP','pilot',S.pilot!=='human'],['cC','sC','camera',S.camera==='ai'||S.camera==='replay']]){const lk=!!on(r);$(a).className='pill'+(isAI?' ai':lk?' on':'');$(a).textContent=(r==='pilot'?'Pilot':'Camera')+(isAI?' · AI':lk?' · phone':'');for(const id of[b,b+'2']){const e=$(id);if(e){e.classList.toggle('on',lk);e.textContent=lk?'linked':'waiting'}}}
+ for(const[a,b,r,isAI]of[['cP','sP','pilot',S.pilot!=='human'],['cC','sC','camera',S.camera==='ai'||S.camera==='replay']]){const lk=!!on(r);$(a).className='pill'+(isAI?' ai':lk?' on':'');$(a).textContent=(r==='pilot'?(isArm()?'Driver':'Pilot'):(isArm()?'Head':'Camera'))+(isAI?' · AI':lk?' · phone':'');for(const id of[b,b+'2']){const e=$(id);if(e){e.classList.toggle('on',lk);e.textContent=lk?'linked':'waiting'}}}
  $('netNote2').textContent=$('netNote').textContent;
  if(!rec)$('score').textContent=takes[0]?`Last ${takes[0].clip} · ${takes[0].score}`:'';
 }
-function sendTel(){if(!NET)return;NET.emit('tel',{a:+P.alt.toFixed(1),d:Math.round(Math.hypot(P.pos.x-P.home.x,P.pos.z-P.home.z)),hs:+Math.hypot(P.vel.x,P.vel.z).toFixed(1),b:Math.round(P.bat*100),m:P.mode,f:P.flying,r:rec,tc:tc(recT),lens:lensLbl(),ev:+expErr.toFixed(1),ap:S.pilot!=='human',ac:S.camera==='ai'||S.camera==='replay',cm:comms[0]?comms[0].who+': '+comms[0].txt:''})}
+function sendTel(){if(!NET)return;NET.emit('tel',{a:+P.alt.toFixed(1),d:Math.round(Math.hypot(P.pos.x-P.home.x,P.pos.z-P.home.z)),hs:+Math.hypot(P.vel.x,P.vel.z).toFixed(1),b:Math.round(P.bat*100),m:P.mode,f:P.flying,r:rec,tc:tc(recT),lens:lensLbl(),ev:+expErr.toFixed(1),ap:S.pilot!=='human',ac:S.camera==='ai'||S.camera==='replay',cm:comms[0]?comms[0].who+': '+comms[0].txt:'',...(isArm()?{pl:'arm',sp:Math.round(ARM.v*3.6),gp:+ARM.gap.toFixed(1),ln:ARM.lat<0?'left lane':'right lane',cr:ARM.cruise,aa:S.armOp==='ai',as:Math.round(ARM.sw/D2R),ab:Math.round(ARM.bo/D2R),al:+ARM.L.toFixed(1),lh:Math.round((P.pos.y-floorAt(P.pos.x,P.pos.z))*100),ap:S.pilot==='ai'}:{pl:'drone'})})}
 function drawMap(){
  const g=mapC,W=340,sc_=.42,cx=W/2,cy=W/2;g.clearRect(0,0,W,W);g.save();g.beginPath();g.arc(cx,cy,W/2-2,0,7);g.clip();
  const tx=x=>cx+(x-P.pos.x)*sc_,tz=z=>cy+(z-P.pos.z)*sc_;
@@ -1600,6 +1977,7 @@ function drawMap(){
  if(PLAN.track.length>1){g.strokeStyle='rgba(255,138,92,.9)';g.lineWidth=2.5;g.setLineDash([8,6]);g.beginPath();PLAN.track.forEach(([x,z],i)=>i?g.lineTo(tx(x),tz(z)):g.moveTo(tx(x),tz(z)));g.stroke();g.setLineDash([])}
  g.font='bold 20px Barlow,sans-serif';for(const[k,m,c]of[['A',PLAN.A,'#b5e48c'],['B',PLAN.B,'#b5e48c'],['F',PLAN.F,'#ff8a5c']]){if(!m)continue;g.fillStyle='rgba(0,0,0,.7)';g.beginPath();g.arc(tx(m.x),tz(m.z),12,0,7);g.fill();g.fillStyle=c;g.fillText(k,tx(m.x),tz(m.z)+1)}
  VEH.forEach((v,i)=>{g.fillStyle=i?'#ffd54d':'#ff3b3b';g.beginPath();g.arc(tx(v.g.position.x),tz(v.g.position.z),7,0,7);g.fill()});
+ if(isArm()&&ARM.carPos){g.fillStyle='#e8ecf1';g.fillRect(tx(ARM.carPos.x)-6,tz(ARM.carPos.z)-6,12,12)}
  const hf=Math.atan(Math.tan(vfov()*D2R/2)*16/9);g.fillStyle='rgba(255,255,255,.16)';g.beginPath();g.moveTo(cx,cy);
  for(const a of[-hf,hf]){const ang=G.yaw+a;g.lineTo(cx-Math.sin(ang)*140,cy-Math.cos(ang)*140)}g.closePath();g.fill();
  g.translate(cx,cy);g.rotate(-P.yaw);g.fillStyle='#fff';g.beginPath();g.moveTo(0,-13);g.lineTo(9,10);g.lineTo(0,5);g.lineTo(-9,10);g.closePath();g.fill();g.restore()}
@@ -1607,7 +1985,7 @@ function drawMap(){
 let last=performance.now();
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000)||.016;last=t;
  if(water)water.material.uniforms.time.value+=dt*.6;updateDust(dt);
- const I=readInputs(dt);director(dt);if(S.pilot==='ai')aiPilot(dt,I);else if(S.pilot==='replay')replayPilot(dt,I);step(dt,I);placeCams();render(t);
+ const I=readInputs(dt);director(dt);if(isArm()){if(S.pilot==='ai')aiDriver(dt,I);if(S.armOp==='ai')aiArm(dt,I)}else if(S.pilot==='ai')aiPilot(dt,I);else if(S.pilot==='replay')replayPilot(dt,I);step(dt,I);placeCams();render(t);
  if(t-hudT>100){hudT=t;hud()}if(t-mapT>50){mapT=t;drawMap()}if(t-telT>200){telT=t;sendTel()}}
 }
 }
